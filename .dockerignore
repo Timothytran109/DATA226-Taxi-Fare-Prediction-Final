@@ -1,0 +1,22 @@
+# Allow only files required to build the installed package.
+**
+!pyproject.toml
+!requirements.lock
+!build-requirements.lock
+!docker/
+docker/**
+!docker/Dockerfile.pipeline
+!src/
+src/**
+!src/**/*.py
+# Defense in depth even if accidentally placed inside src.
+**/__pycache__/**
+**/*.pyc
+**/.env
+**/.env.*
+**/.git/**
+**/.venv/**
+**/*.parquet
+**/*.csv
+**/*.pem
+**/*.key

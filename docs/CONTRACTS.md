@@ -22,7 +22,9 @@ Ownership details remain in [Project](PROJECT.md).
 
 ## Source manifest and coverage
 
-**Status:** manifest required; schema/physical location TBD. Grain proposed for review: one record per source file/version; no manifest key is approved.
+**Status:** manifest required; versioned manifests belong in [configs/source-manifests/](../configs/source-manifests/README.md), separate from ignored generated data. Schema remains TBD. Grain proposed for review: one record per source file/version; no manifest key is approved.
+
+Initial raw storage is `data/raw/yellow/year=YYYY/month=MM/` (no spaces around `=`); ingestion must create directories automatically and preserve raw bytes. Directory existence is not downloaded/validated coverage. The [Yellow Taxi dictionary](references/data_dictionary_trip_records_yellow.pdf) defines source field meanings, not observed per-file fields/types or accepted cleaning/target rules. Inspect each source schema and record differences. Download metadata/local hashes support provenance/change detection, not authenticity without independent trusted verification. No source authenticity guarantee is currently established.
 
 | Information to specify | Type/constraint decision still required |
 |---|---|

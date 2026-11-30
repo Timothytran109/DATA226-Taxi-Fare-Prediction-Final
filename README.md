@@ -10,11 +10,10 @@ Team: Timothy Tran, Kaushik Hariharan, Tramy Nguyen
 
 ## Project status
 
-Initial repository setup and planning. Scaffolding is user-reported
-complete; local inspection confirms placeholder files and shared docs.
-No application pipeline, models, services, container setup, or CI
-workflow has been implemented or verified. Documentation verification
-is recorded in the [bootstrap worklog](docs/worklogs/documentation-bootstrap.md).
+Initial pipeline container and synthetic smoke entry point are implemented.
+Runtime checks and their scope are recorded in [Status](docs/STATUS.md) and the
+[environment worklog](docs/worklogs/pipeline-environment.md). TLC ingestion,
+cleaning, model training, Kafka, CI and application services remain unimplemented.
 
 Features described below are planned unless marked implemented.
 See [Project Status](docs/STATUS.md) for verified capabilities,
@@ -48,7 +47,7 @@ demand or available taxi supply.
 8. Expose demand outputs and separate interactive fare prediction through FastAPI.
 9. Display replay progress, forecasts, and evaluation results in Streamlit.
 
-Docker is planned to provide reproducible environments.
+The initial Docker pipeline environment is implemented; see [Runbook](docs/RUNBOOK.md#initial-pipeline-container).
 GitHub Actions is planned to run lightweight checks on pull requests.
 
 Kafka historical replay and Spark Structured Streaming are committed
@@ -82,11 +81,12 @@ controls and unresolved mechanisms are authoritative in the
 - MLflow
 - FastAPI
 - Streamlit
-- Docker (container topology and use of Compose remain TBD)
+- Docker Compose (initial pipeline container; future topology remains TBD)
 - GitHub Actions
 
-Dependency versions remain unresolved. Existing Ruff settings do not
-declare runtime dependencies or establish an installable application.
+Initial pipeline runtime and build dependencies are pinned in pyproject.toml and
+hash-checked lock files; [Runbook](docs/RUNBOOK.md#initial-pipeline-container)
+records compatibility references. Future service dependencies remain unresolved.
 
 ## Team ownership
 
@@ -103,11 +103,11 @@ component responsibilities and shared expectations.
 
 | Path | Purpose |
 |---|---|
-| src/taxi_intelligence/ | Empty functional packages for future reusable code |
+| src/taxi_intelligence/ | Installed package with synthetic smoke entry point; other packages remain placeholders |
 | pipelines/ | Placeholder for pipeline entry points |
 | configs/ | Placeholder for dataset and execution configuration |
 | tests/ | Placeholder fixture, unit, and integration directories |
-| docker/ | Placeholder for container definitions |
+| docker/ | Pipeline Dockerfile; root compose.yaml defines the pipeline service |
 | docs/ | Shared project context and technical documentation |
 | [docs/worklogs/](docs/worklogs/README.md) | Task evidence and handoffs |
 | [notebooks/](notebooks/README.md) | Exploration conventions; no notebooks yet |
@@ -117,7 +117,7 @@ component responsibilities and shared expectations.
 
 ## Getting started
 
-The executable setup is under development.
+The initial synthetic pipeline check has executable setup instructions. Product pipelines remain pending.
 
 Verified commands will be maintained in
 [RUNBOOK.md](docs/RUNBOOK.md).

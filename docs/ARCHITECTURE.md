@@ -65,7 +65,9 @@ The lifecycle branch is accepted under [D-006](DECISIONS.md#d-006--scheduled-and
 | Serving | Expose demand outputs and separate interactive fare inference through FastAPI | API and model handoff contracts |
 | UI | Refresh replay progress, observed counts, forecasts, actual comparisons, evaluation, and limitations | Refresh/retrieval contracts; label: Historical replay — live processing |
 
-These are logical storage layers. Physical paths, file formats, partitioning, retention, and write modes remain TBD. Local `data/` and `artifacts/` directories are scaffolded; see their [data](../data/README.md) and [artifact](../artifacts/README.md) guidance. No database or shared object storage is assumed.
+These are logical storage layers. Except for the initial raw/mount decisions below, physical paths, file formats, partitioning, retention, and write modes remain TBD. Local `data/` and `artifacts/` directories are scaffolded; see their [data](../data/README.md) and [artifact](../artifacts/README.md) guidance. No database or shared object storage is assumed.
+
+Initial implementation exception: [D-008](DECISIONS.md#d-008--initial-raw-storage-and-pipeline-environment) selects raw `data/raw/yellow/year=YYYY/month=MM/` and versioned manifests outside generated data. A single Compose `pipeline` container installs the package and runs synthetic checks with local Spark; it binds local data/artifacts only. This is each teammate's local storage, not shared storage. Other layers and committed Kafka/retraining/services remain future work. [Runbook](RUNBOOK.md#initial-pipeline-container) owns runtime versions, permissions and commands.
 
 ## Batch foundation and training
 
