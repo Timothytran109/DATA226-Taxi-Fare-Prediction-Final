@@ -1,0 +1,91 @@
+# Decisions
+
+Accepted direction here is supported by the user's supplied context. Records dated 2026-11-29 document that direction now; they do not imply earlier team meetings or approvals. Implementation and verification are tracked in [Status](STATUS.md).
+
+Original-source availability and verification statements inside earlier records reflect their recording context. The sources are now reviewed; [D-007](#d-007--original-proposal-and-current-scope-authority) and the [Project reconciliation](PROJECT.md#source-authority-and-proposal-differences) provide the current source roles without rewriting that history.
+
+## Record format
+
+Use a unique identifier, title, actual recording date, status (`Proposed`, `Accepted`, `Rejected`, or `Superseded`), context/source, decision, rationale, consequences, and superseded decision identifiers (or `None`). For proposals, name affected owners and what review/evidence is needed. Keep history; when replaced, link both old and new records. Private chat suggestions are not accepted decisions.
+
+## D-001 — Project identity and shared scope
+
+- Date: 2026-11-29.
+- Status: Accepted (supplied context).
+- Source/context: documentation task request identifies NYC Taxi Intelligence as the DATA 226 final project and corrects the proposal's reported DATA 228 heading.
+- Decision: use NYC TLC Yellow Taxi data for next-hour zone pickup counts and trip fare estimation; follow ownership and requirements in [Project](PROJECT.md).
+- Rationale: provide a shared scope and responsibility boundary for the three-person project.
+- Consequences: assess both tasks and coordinate producer/consumer changes; assignment details still require original-source verification.
+- Supersedes: None.
+
+## D-002 — Core stack and stretch boundary
+
+- Date: 2026-11-29.
+- Status: Superseded by [D-005](#d-005--committed-historical-replay-and-streaming) on 2026-11-29. The original record below is retained as history, not current scope guidance.
+- Source/context: requested end-to-end system and explicit stretch-goal boundary.
+- Decision: plan Spark processing/MLlib, MLflow, FastAPI, Streamlit, Docker, documented pipelines, and lightweight GitHub Actions checks. Kafka replay and Structured Streaming are stretch goals.
+- Rationale: focus the core project on a reproducible historical-data workflow and demonstration.
+- Consequences: versions, physical storage, orchestration, serving mode, MLflow topology, and deployment configuration still require design work. No working capability is implied.
+- Supersedes: None.
+
+## D-003 — Incremental data scope
+
+- Date: 2026-11-29.
+- Status: Accepted (supplied context).
+- Source/context: proposal reportedly suggested 2019–2025; user explicitly leaves final period unresolved.
+- Decision: develop on a small subset before expansion; do not finalize the dataset period yet.
+- Rationale: validate correctness and resource needs before scaling.
+- Consequences: file selection, measured volume, coverage, and evaluation windows remain open; do not claim full-data processing.
+- Supersedes: None.
+
+## D-004 — Shared instructions and task worklogs
+
+- Date: 2026-11-29.
+- Status: Accepted (supplied context).
+- Source/context: required shared reading flow, recording, and handoff requirements.
+- Decision: [AGENTS.md](../AGENTS.md) is the canonical assistant starting point; one [worklog](worklogs/README.md) per task also serves as its handoff. Keep functional folder names.
+- Rationale: make project context and evidence available across assistants and teammates.
+- Consequences: update logs at meaningful milestones and include them with relevant documentation in PRs; worklogs are shared only after commit/push. Preserve the empty legacy `docs/handoffs/` placeholder without introducing a competing process. Instructions alone do not enforce behavior.
+- Supersedes: None.
+
+## D-005 — Committed historical replay and streaming
+
+- Date: 2026-11-29 (recorded on the current task date).
+- Status: Accepted in part; [D-006](#d-006--scheduled-and-manual-candidate-retraining) supersedes any interpretation excluding separate scheduled/manual retraining and clarifies the fixed active model/explicit activation boundary. Replay/streaming commitments remain accepted. Original text below is preserved as history.
+- Source/context: the user accepted Kafka historical replay and Spark Structured Streaming as committed deliverables, replacing D-002's stretch designation.
+- Decision: retain Spark batch ingestion/cleaning, demand and fare MLlib training/evaluation, MLflow experiment/artifact tracking, FastAPI, Streamlit, Docker environments, pipeline integration, and lightweight CI. Add required held-out chronological historical trip replay through Kafka, Spark Structured Streaming ingestion/aggregation and feature preparation, and updated demand forecasts using the fixed trained demand model. Newly available events update features and trigger inference at defined simulated forecast times. Online model retraining is outside the agreed scope. Use the dashboard label **Historical replay — live processing**; the source is not an external live feed. Interactive fare prediction remains separate.
+- Rationale: reflect the accepted batch-plus-streaming project direction and distinguish historical replay from live external data and online learning.
+- Consequences: build batch/model foundations first, then integrate streaming; this is implementation order. Replay must not expose future information, and pickup forecasting must not require post-trip fields at pickup time. Tim owns replay/Kafka/Docker and streaming ingestion/aggregation; Kaushik owns demand feature consistency/scoring, MLflow, and FastAPI; Tramy owns replay visualization/refresh alongside fare/dashboard work. Tim and Kaushik jointly define the aggregation-to-scoring contract; component correctness remains with its owner. See [Project](PROJECT.md#ownership) for complete responsibilities and [Contracts](CONTRACTS.md#historical-replay-and-streaming-contracts) for unresolved designs. No exactly-once guarantee or working capability is established. [Demo criteria](PROJECT.md#proposed-demo-acceptance-criteria--pending-team-review) remain proposed pending team review.
+- Supersedes: [D-002](#d-002--core-stack-and-stretch-boundary). D-001, D-003, and D-004 remain in effect.
+
+## D-006 — Scheduled and manual candidate retraining
+
+- Date: 2026-11-29.
+- Status: Accepted (explicit user instruction); not implemented.
+- Source/context: the user accepted independent demand/fare model lifecycles and scheduled/manual retraining, evaluation and operator-controlled activation.
+- Decision: adopt the [retraining and model lifecycle contract](CONTRACTS.md#retraining-and-model-lifecycle) as the authoritative behavior. It defines the three-month real-calendar schedule and manual shared pipeline, from-scratch rolling training/evaluation windows, untouched final project test/replay period, incumbent comparison, all-attempt records, background jobs, operator controls, gated manual activation, actual consumer reload, version attribution and rollback.
+- Rationale: allow evaluated replacement candidates without stopping current predictions or conflating historical replay with learning or activation.
+- Consequences: replay continues using the fixed active model; new replay events do not retrain it. Separate candidate retraining can be demonstrated, but does not change active models automatically. Numerical checks, zone-level regression limits, infrastructure, scheduling anchor, data eligibility/reserved dates and execution/reload protocols remain TBD; no working scheduler, job, artifacts, authorization or reload is claimed. A reduced-data training demonstration may be proposed only with explicit labelling and no silent replacement of the full evaluation model.
+- Supersedes: D-005 only for the blanket retraining exclusion/its interpretation and clarification of activation; preserves its committed historical replay/streaming design. D-001, D-003, and D-004 remain effective; D-003's subset-first development does not waive full retraining-window eligibility. Replaces earlier unspecified promotion behavior with the accepted contract while retaining unresolved thresholds/mechanisms.
+
+## D-007 — Original proposal and current scope authority
+
+- Date: 2026-11-29.
+- Status: Accepted (explicit user instruction).
+- Source/context: the user identifies `docs/references/project-proposal.pdf` as the original proposal and directs preservation of later accepted scope. Both proposal and course guidelines are now available and reviewed; see [source reconciliation](PROJECT.md#source-authority-and-proposal-differences).
+- Decision: preserve the proposal as historical evidence, not current scope authority. Use Project and accepted decisions for current scope, Contracts for accepted lifecycle/interfaces, and the guidelines for course requirements. Later accepted project decisions take precedence over conflicting proposal language; do not roll back committed Kafka/Structured Streaming or every-three-month scheduled/manual retraining to the proposal's initial plan.
+- Rationale: distinguish the original submission from the evolved accepted design and keep source provenance transparent.
+- Consequences: record proposal/current-design differences in Project, including the DATA 228 heading, optional streaming, unspecified retraining lifecycle, initial period and rigid size wording. Preserve PDF contents and prior decision/worklog history. D-005's streaming commitments and D-006's retraining/activation behavior remain accepted and unimplemented. Originality, final data scope, technical TBDs and instructor notification evidence remain unresolved; source review is not implementation or instructor-approval evidence.
+- Supersedes: no accepted scope decision. Replaces current source-unavailable/awaiting-verification guidance with the reviewed-source record; historical task-time statements remain intact.
+
+## Proposals awaiting decisions
+
+No design proposals are accepted by this list. Use new records when concrete options and evidence are ready.
+
+| Topic | Review participants | Evidence needed |
+|---|---|---|
+| Dataset period, temporal semantics, quality and feature contracts | All component owners | Small source inspection, coverage, availability/leakage review |
+| Original contribution and evaluation policy | Everyone | Prior-work review, feasible baselines and chronological evaluation plan |
+| Replay time/availability, recovery, aggregation-to-scoring and retrieval/refresh contracts | Tim and Kaushik jointly for aggregation/scoring; Tramy for UI consumers | Leakage review, small reproducible replay/reset/recovery evidence and interface checks |
+| Storage, execution, tracking and model runtime handoff | Tim, Kaushik, Tramy for affected consumers | Small reproducible integration and resource constraints |
+| Retraining execution/authorization and verified version switching | Model, API/UI and integration owners; infrastructure ownership TBD | Full-window eligibility/lineage examples, agreed checks, job concurrency/recovery and reload/rollback evidence; see lifecycle contract |

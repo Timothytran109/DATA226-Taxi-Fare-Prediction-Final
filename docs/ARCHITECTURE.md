@@ -1,0 +1,115 @@
+# Planned architecture
+
+This is the accepted project direction from supplied context, not a deployed system. [Status](STATUS.md) records verified implementation. [Project](PROJECT.md) defines scope and ownership; [Contracts](CONTRACTS.md) defines boundaries.
+
+## System flow
+
+```mermaid
+flowchart LR
+    TLC["NYC TLC historical trips"] --> B["Spark batch ingestion and cleaning"]
+    B --> SPLIT["Chronological data separation"]
+    SPLIT --> DATA["Complete validated historical snapshots"]
+    DATA --> PLAN["Eligible training and evaluation plan"]
+    SCHED["Three-month real-calendar schedule"] --> JOB["Job ID and status records"]
+    MGMT["Model Management: authorized operators"] --> JOB
+    JOB --> WORK["Separate worker: shared scheduled and manual pipeline"]
+    PLAN --> WORK
+    PLAN --> MGMT
+    WORK --> TRAIN["From-scratch task training and earlier chronological tuning"]
+    TRAIN --> ML["MLflow experiments and artifacts"]
+    ML --> EVAL["Candidate and current: same later evaluation month"]
+    CURRENT["Current task version continues serving"] --> EVAL
+    EVAL --> MGMT
+    EVAL --> GATE["Passing agreed checks and authorized manual activation"]
+    MGMT --> GATE
+    GATE --> LOAD["Per-task consumer reload verification and rollback"]
+    ML --> LOAD
+    JOB --> MGMT
+    SPLIT --> HOLD["Reserved final project test and replay period"]
+    HOLD --> K["Kafka replay producer and topics"]
+    K --> SS["Spark Structured Streaming ingestion and aggregation"]
+    SS --> FE["Demand feature preparation"]
+    LOAD --> DM["Fixed active demand version and preprocessing"]
+    DM --> SCORE["Demand inference at simulated forecast times"]
+    FE --> SCORE
+    SCORE --> OUT["Prediction outputs and retrieval boundary TBD"]
+    OUT --> API["FastAPI"]
+    LOAD --> FM["Independent active fare version and preprocessing"]
+    USER["Interactive fare inputs"] --> FARE["Separate fare inference"]
+    FM --> FARE
+    FARE --> API
+    API --> UI["Streamlit: Historical replay — live processing"]
+    SS --> VIS["Replay progress and observed pickups"]
+    VIS --> UI
+    EVAL --> UI
+```
+
+Arrows show intended logical dependencies. Kafka and Spark Structured Streaming are committed components under [D-005](DECISIONS.md#d-005--committed-historical-replay-and-streaming); other transport/retrieval details, persistence services, and model registry choices are not selected. Docker environments, pipeline integration, documented execution, and lightweight GitHub Actions checks are committed supporting deliverables. No runtime implementation is implied.
+
+The lifecycle branch is accepted under [D-006](DECISIONS.md#d-006--scheduled-and-manual-candidate-retraining). Worker, schedule, job-record and reload boxes describe responsibilities, not selected infrastructure. Each task has independent active/candidate versions. Artifact availability alone cannot activate a model: the checks/manual-control gate and actual consumer loading are required.
+
+## Components and storage layers
+
+| Layer | Planned responsibility | Contract boundary |
+|---|---|---|
+| Acquisition | Select files, download, validate integrity/coverage, preserve provenance | Source manifest and raw data |
+| Raw | Retain unchanged source files and supporting lookup/version evidence | Source-to-cleaning input |
+| Spark processing | Normalize schema; apply agreed quality rules; reconcile retained/excluded rows | Cleaned trip dataset |
+| Derived data | Build zone-hour aggregation, demand lags, common and fare-specific features | Task feature/target datasets |
+| Training/evaluation | Chronological splits, training-only fitted preprocessing, baselines and MLlib models | Metrics, fitted transformations, model artifacts |
+| Experiment/artifact tracking | Link data, code, configuration, parameters, metrics, and artifacts with MLflow | Reproducible experiment and retrieval references |
+| Candidate execution/management | Shared scheduled/manual pipeline outside request handling; independent task jobs and versions, comparison/check results, gated manual activation and rollback | Authoritative lifecycle contract; worker/scheduler/persistence/authorization TBD |
+| Replay | Emit held-out historical events under an agreed simulated clock and availability policy | Kafka event, ordering, identity, and reset contracts |
+| Streaming | Ingest replayed events, aggregate observed pickups, prepare information for updated demand features | Tim/Kaushik aggregation-to-scoring contract |
+| Demand scoring | Apply fixed demand model and fitted preprocessing to updated features at agreed issue times | Prediction identity, target interval, issue time, and retrieval contract |
+| Serving | Expose demand outputs and separate interactive fare inference through FastAPI | API and model handoff contracts |
+| UI | Refresh replay progress, observed counts, forecasts, actual comparisons, evaluation, and limitations | Refresh/retrieval contracts; label: Historical replay — live processing |
+
+These are logical storage layers. Physical paths, file formats, partitioning, retention, and write modes remain TBD. Local `data/` and `artifacts/` directories are scaffolded; see their [data](../data/README.md) and [artifact](../artifacts/README.md) guidance. No database or shared object storage is assumed.
+
+## Batch foundation and training
+
+Batch historical processing and two training tasks are accepted. Each training run must identify input coverage, features, split policy, preprocessing, parameters, evaluation, code, and environment. The chosen artifact must include or identify the fitted transformations needed to keep inference consistent.
+
+Use the accepted [training/evaluation window policy](CONTRACTS.md#coverage-and-chronological-separation). Candidate training and earlier tuning are separated from the subsequent incumbent-comparison month. Reserve a distinct final project test/replay period outside repeated candidate selection, training and tuning. Exact date allocations, eligible coverage and initialization history remain TBD. Held-out future records or their derived aggregates must not become features earlier in simulated time.
+
+## Candidate execution and activation
+
+The authoritative [lifecycle contract](CONTRACTS.md#retraining-and-model-lifecycle) defines coverage and controls. A three-month real-calendar schedule and the Model Management **Train candidate** control request the same pipeline. The UI shows planned dates before submission, returns a job ID promptly, and exposes job/comparison state; a separate worker/process performs training/evaluation. The current model continues serving. Same-model concurrent jobs are prevented; dispatch, persistence, scheduler and authorization technology remain undecided.
+
+Demand and fare candidates/active versions are independent. Compare each candidate to its current task version on the same later data unused in either model's training. Agreed checks gate eligibility; numerical thresholds and zone-level regression limits remain TBD, and aggregate error improvement is insufficient. Authorized manual **Activate candidate** must cause running serving/scoring consumers to load the selected version/preprocessing and verify the reload. An MLflow alias change alone proves no reload. Preserve prediction version attribution and previous versions for rollback. Concrete switching, recovery and confirmation mechanisms remain TBD.
+
+## Replay, aggregation, and fixed-model inference
+
+Replay is historical data processed as events, not an external live feed. A producer publishes held-out trip events through Kafka according to a simulated clock; Spark Structured Streaming ingests them, aggregates observed pickups, and prepares updates for demand features. Replay clock/speed/order, event availability, event-time policy, window completion, and lag initialization remain [unresolved contracts](CONTRACTS.md#historical-replay-and-streaming-contracts).
+
+Replay events update features and invoke the fixed active demand model/preprocessing at defined simulated forecast issue times; retraining is a separate execution path. New events neither fit a model nor implicitly activate a candidate. How deliberate operator activation coordinates with an ongoing replay remains TBD under the lifecycle contract; record the actual model version on every prediction. Define issue times and available lag information before scoring. Historical files may contain completed-trip fields, but replay must not reveal those fields before their simulated availability. Pickup forecasting must not require post-trip fields at pickup time.
+
+Timothy owns streaming ingestion/aggregation, and Kaushik owns demand feature definitions and model scoring consistency; they jointly define the aggregation-to-scoring contract. Updated inputs trigger scoring, but a model may return the same numerical prediction after an update. Do not promise exactly-once end-to-end behavior without a design covering replay identity, processing, recovery, and output writes.
+
+## Serving, dashboard, and separate fare prediction
+
+Demand outputs flow through an unresolved prediction storage/retrieval boundary to FastAPI and Streamlit. The architecture commits to streaming-driven inference; persistence choice, scoring location/trigger mechanism, API routes/payloads/errors, model loading, and dashboard refresh mechanics remain TBD. Spark MLlib serving may require a Spark runtime or another validated compatibility approach; no runtime conversion is selected here.
+
+Interactive fare prediction remains a separate path using its trained fare model and agreed request inputs. It does not require replay-triggered fare scoring. Fare target and prediction-time feature availability still need agreement.
+
+Streamlit uses **Historical replay — live processing** and will visualize replay progress, observed pickups, demand forecasts, and evaluation alongside the fare interaction. Compare forecasts with actual pickups only for matching target hours under the agreed completeness/late-event policy. Retrieval of progress/counts/evaluation and refresh behavior remain TBD. [Proposed demo criteria](PROJECT.md#proposed-demo-acceptance-criteria--pending-team-review) await team review.
+
+The separate **Model Management** page offers demand/fare selection, planned dates, training job status/results, active/candidate versions and authorized training/activation controls as defined in [Contracts](CONTRACTS.md#model-management-and-execution-boundaries). Retraining may be demonstrated separately. Any proposed reduced-data training demo must be clearly labelled and must not silently replace the full evaluation model; a simulated schedule must also be labelled separately from real-calendar cadence.
+
+## Execution and open design choices
+
+| Accepted direction | Still unresolved |
+|---|---|
+| Deterministic documented pipelines | Entry points, dependency ordering, configuration mechanism, orchestrator if any |
+| Docker for reproducibility | Image/runtime versions, container topology, use of Compose |
+| MLflow for tracking | Local/shared deployment, backend/artifact access, retrieval; registry service not assumed |
+| Lightweight GitHub Actions checks | Check selection and environment |
+| Historical source development on a small subset | Exact files, period, lookup version, eventual scale |
+| Kafka historical replay and Spark Structured Streaming | Event/topic/key/identity, time and availability semantics, watermarks/late events, reset/checkpoints/recovery |
+| Fixed demand inference from updated features | Aggregation-to-scoring interface, lag context, issue times, output storage/retrieval and refresh |
+| Independent candidate lifecycle and manual activation | Worker/scheduler/authorization/persistence, calendar anchor, numerical/zone checks, atomicity/recovery and load confirmation |
+
+Implement batch foundations and evaluated models first, then replay/streaming integration, then verify the complete API/UI demonstration. This ordering does not reduce the committed scope.
+
+Approve consequential choices through [Decisions](DECISIONS.md), update contracts, and add verified operations to the [runbook](RUNBOOK.md). The compact diagram is a starting point for the report; detailed accepted table structures are still pending contract work.

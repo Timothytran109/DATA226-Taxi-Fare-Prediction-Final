@@ -1,0 +1,51 @@
+# Project status
+
+Last reviewed: 2026-11-29. Initial evidence is in the [documentation bootstrap](worklogs/documentation-bootstrap.md); documentation and unchanged empty source/pipeline/container/workflow scaffolding were reinspected for the [streaming scope update](worklogs/streaming-scope-update.md). No successful application run is established.
+
+The [retraining design task](worklogs/retraining-design.md) reinspected those placeholders and recorded [D-006](DECISIONS.md#d-006--scheduled-and-manual-candidate-retraining). Retraining, comparison, activation/reload, rollback and Model Management are accepted design only.
+
+The [proposal reconciliation](worklogs/proposal-reconciliation.md) reviewed the now-available original proposal and guidelines on 2026-11-29. [Project](PROJECT.md#source-authority-and-proposal-differences) records source roles and differences; [D-007](DECISIONS.md#d-007--original-proposal-and-current-scope-authority) preserves later accepted scope. No runtime capability changed.
+
+## Completed setup versus working capabilities
+
+Repository scaffolding is **user-reported completed work**. Local inspection confirms the folders/files below exist; existence does not establish a working implementation. At inspection, only `.gitignore` and `README.md` were tracked; the remaining scaffold was untracked. Documentation added here remains local until the team reviews, commits, and pushes it.
+
+| Area | Locally observed | Capability / verification status |
+|---|---|---|
+| Shared documentation | Requested Markdown populated by this task | Documentation checks recorded in the worklog; no runtime capability implied |
+| Source package | `src/taxi_intelligence/` and functional ingestion, processing, features, models, serving/routes, common, and dashboard packages | Empty `__init__.py` files only; no ingestion, processing, training, API, or UI implemented |
+| Tests | Unit, integration, fixture directories with placeholders | No executable tests found; no application tests run |
+| Pipelines/configs/Docker | Placeholder directories; empty `.env.example` | No pipeline commands, application configuration, or container definitions found |
+| Python tooling | `pyproject.toml` contains Ruff settings | Does not declare dependencies or establish a working installation; Ruff not run for this documentation task |
+| CI | `.github/workflows/.gitkeep` | No workflow implemented or verified |
+| Kafka/replay/streaming/scoring | No executable replay producer, Kafka definitions, streaming job, or scoring integration found | Committed deliverables; unimplemented and unverified |
+| Replay dashboard | Dashboard package remains an empty placeholder | Refresh, progress/count visualization and forecast comparison unimplemented and unverified |
+| Retraining/model management | No training pipeline, scheduler, worker, job records, comparison checks, operator controls or version-loading code found | Scheduled/manual candidates, independent activation, verified reload and rollback unimplemented/unverified; no candidate/artifacts/check results claimed |
+| Data/artifacts/notebooks/reports | Guidance or placeholder files | No source data, trained models, notebooks or reports found |
+| Reference sources | `docs/references/project-proposal.pdf` and `project-guidelines.pdf` now present | Both complete PDFs reviewed; original proposal is historical, current accepted scope unchanged. Source evidence is not working-system evidence. |
+| Ignore rules | Existing `.gitignore` excludes local data/artifacts except their README files, plus MLflow/local environment outputs | Rules inspected; representative paths checked as documented in the worklog |
+
+## Planned work
+
+The full target workflow is in [Architecture](ARCHITECTURE.md); [Project](PROJECT.md) owns scope, team responsibilities, success criteria, and checkpoint definitions. Spark batch jobs, MLflow tracking, Kafka historical replay, Spark Structured Streaming, fixed-model demand scoring, FastAPI, Streamlit refresh/replay views, Docker execution, and CI are committed but remain unimplemented. [D-005](DECISIONS.md#d-005--committed-historical-replay-and-streaming) supersedes the old stretch designation. Batch-first is implementation order. No dataset size, evaluation result, successful model run, full-data job, replay, scoring, or service startup has been verified.
+
+## Dependencies and blockers
+
+- Documentation is not blocked. Guidelines/proposal source review is complete; instructor direction-change notification evidence, originality review and technical design questions remain open.
+- Data implementation depends on selected source files, timezone/daylight-saving handling, coverage and quality rules, and approved dataset contracts.
+- Modeling depends on target/feature availability, chronological split policy, baselines, and metrics.
+- Retraining depends on the accepted [lifecycle contract](CONTRACTS.md#retraining-and-model-lifecycle): complete eligible windows, both versions' clean evaluation lineage, reserved final test/replay dates, and agreed numerical/zone checks. Worker/scheduler/job persistence, authorization, concurrency/recovery, version loading/confirmation and rollback mechanisms remain TBD.
+- Streaming depends on unresolved event identity/schema, simulated-time availability/ordering, event-time/window/late-event policies, lag context, and reset/recovery contracts.
+- Scoring and serving depend on the jointly defined aggregation-to-scoring interface, fixed model/runtime handoff, prediction storage/retrieval, and dashboard refresh/API boundaries. See [Contracts](CONTRACTS.md#historical-replay-and-streaming-contracts).
+- No processing failure or external service outage has been observed; these are pending decisions and unimplemented work, not failed execution evidence.
+
+## Next milestones
+
+1. Use the verified assignment summary, review prior work, record instructor direction-change notification evidence, and settle originality and initial subset/contract questions. Preserve accepted streaming/retraining scope.
+2. Implement and verify a small acquisition/cleaning path with provenance, quality reconciliation, and rerun behavior.
+3. Build both task datasets and baseline evaluations; establish MLflow tracking and fixed-model/preprocessing handoff.
+4. Integrate held-out Kafka replay, Spark Structured Streaming aggregation/features, fixed-model demand scoring, and reproducible reset/recovery.
+5. Integrate demand output retrieval and separate interactive fare prediction with FastAPI and Streamlit, Docker execution, and CI. Review the [proposed demo criteria](PROJECT.md#proposed-demo-acceptance-criteria--pending-team-review) before treating them as acceptance checks.
+6. Implement the separate scheduled/manual candidate lifecycle and Model Management page, then verify current-model availability, same-model concurrency prevention, evaluation gates, authorized manual activation, actual consumer reload, prediction attribution and rollback. This is an implementation checkpoint, not evidence these controls exist.
+
+Retraining implementation issue recommendations are in the [retraining handoff](worklogs/retraining-design.md); replay implementation recommendations remain in the [scope-update handoff](worklogs/streaming-scope-update.md). Prior logs remain historical task records. Update this status with evidence links as components become implemented and then verified; do not promote a plan based on file presence alone.
