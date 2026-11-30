@@ -1,0 +1,18 @@
+services:
+  pipeline:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.pipeline
+    user: "${PIPELINE_UID:-10001}:${PIPELINE_GID:-10001}"
+    init: true
+    cpus: 2
+    mem_limit: 3g
+    environment:
+      SPARK_MASTER: "${SPARK_MASTER:-local[2]}"
+    volumes:
+      - type: bind
+        source: ./data
+        target: /app/data
+      - type: bind
+        source: ./artifacts
+        target: /app/artifacts

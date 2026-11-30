@@ -1,18 +1,44 @@
 # Runbook
 
-**Maturity: scaffold only; executable setup pending.** Repository inspection on 2026-11-29 found no implemented acquisition, processing, training, Kafka replay, streaming, scoring, serving, container, or CI entry points. No installation or application commands are published here because none were supported by implementation and checks. No full-data processing, replay, scoring, or service startup was verified. See [Status](STATUS.md) and [Architecture](ARCHITECTURE.md).
+## Initial pipeline container
+
+Implemented: a single local-Spark `pipeline` service and synthetic smoke command, not TLC ingestion or other product pipelines. Actual evidence is in [Status](STATUS.md) and the [environment worklog](worklogs/pipeline-environment.md).
+
+Prerequisites: Docker Desktop running Linux containers, Compose v2, network access for the initial build, and bind-mount access to this repository drive. Run these PowerShell commands from the repository root; no host Python/Java/Spark installation is needed. Builds download dependencies, never TLC data.
+
+```powershell
+docker compose config
+docker compose build pipeline
+docker compose run --rm pipeline
+docker compose run --rm pipeline
+docker compose run --rm pipeline taxi-smoke --read-only
+```
+
+The two normal runs each create a fresh container, import the installed package, report Python/Java/Spark versions, start Spark, transform three synthetic rows into the asserted two-row result, overwrite only `/app/data/_smoke/pipeline.parquet`, read it back, and stop Spark. The final fresh container reads persisted output without rewriting. Failures return nonzero and log to the terminal. Never run concurrent smoke writes or broadly clean `data/`.
+
+Runtime: Python **3.12.10**, Temurin JRE **17.0.15+6**, PySpark **3.5.6**, Py4J **0.10.9.7**. Python 3.12 matches existing Ruff tooling. Official [Spark compatibility](https://spark.apache.org/docs/3.5.6/) supports Python 3.8+ and Java 8/11/17; [PySpark installation](https://spark.apache.org/docs/3.5.6/api/python/getting_started/install.html) documents pip/local use. Release references: [Python](https://www.python.org/downloads/release/python-31210/), [Temurin](https://github.com/adoptium/temurin17-binaries/releases/tag/jdk-17.0.15%2B6). This is a fixed compatible baseline, not a newest-version claim; refresh deliberately with smoke checks before broad deployment.
+
+No package manager was established. Use pip with hash-checked `requirements.lock` for runtime closure and `build-requirements.lock` for pip/setuptools/wheel. Hashes were checked against PyPI metadata. The package installs non-editably without dependency re-resolution. Dockerfile pins official base image indexes by digest, verified against Registry manifests. Debian OS packages still resolve from mutable repositories; bit-for-bit image reproducibility is not claimed. To update dependencies, change pyproject and corresponding pins/hashes together, review the resolved closure, rebuild and rerun all checks.
+
+Compose binds only `./data:/app/data` and `./artifacts:/app/artifacts`, with no repository/source mount hiding the package. Each teammate has local persistent storage, not a shared service. Runtime UID/GID defaults to 10001; CPU allocation is 2 and Spark defaults to `local[2]`. Smoke verifies writable dedicated `_smoke` directories in both mounts. Host bind permissions override image ownership. On native Linux, grant the selected non-root UID/GID access or set `PIPELINE_UID` and `PIPELINE_GID` to your host IDs for the shell. On Windows, check Docker drive sharing/access. Do not use privileged mode, Docker socket mounts or broad permission resets as workarounds.
+
+Optional local parallelism override:
+
+```powershell
+$env:SPARK_MASTER = 'local[1]'
+docker compose run --rm pipeline
+Remove-Item Env:SPARK_MASTER
+```
+
+If `docker version` cannot reach the engine, start/repair Desktop manually and rerun. Do not treat host-only execution as Docker evidence. Kafka/API/UI/MLflow services, source ingestion, training and CI remain future work. `.env.example` is empty because defaults suffice. Product-specific prerequisites/configuration below remain pending.
 
 ## Recording a verified procedure
 
 When implementing a procedure, replace its pending section with prerequisites and supported versions, working directory, exact command, configuration/inputs, expected outputs, success/failure signals, write/rerun behavior, verification date/environment/scale, and a task worklog evidence link. Distinguish commands verified on a small subset from full-data execution. Do not publish plausible commands as working instructions.
 
-## Prerequisites — pending
+## Product prerequisites and configuration - pending
 
-Determine and verify Python, Spark/Java, Kafka connectivity/connectors, dependency, Docker, and operating-system requirements as applicable. Existing Ruff settings are not a dependency specification. No versions or installation steps are approved. No dependencies are installed as part of documentation work.
-
-## Configuration — pending
-
-Define paths, selected source coverage, timezone/daylight-saving policy, task settings, chronological splits, artifact/MLflow access, and environment handling. `.env.example` is empty and `configs/` contains a placeholder. Never place credentials in tracked docs or logs.
+The initial runtime and mounts are implemented above. Kafka connectors, future services/training dependencies, data/time/split settings, tracking access and application configuration still need contracts and implementation. No credentials belong in tracked examples.
 
 ## Data acquisition — pending
 

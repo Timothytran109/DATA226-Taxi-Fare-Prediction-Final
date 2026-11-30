@@ -77,6 +77,8 @@ Existing owners continue to own demand/fare training, MLflow/FastAPI, dashboard,
 
 ## Milestone checkpoints
 
+The initial pipeline Docker environment and synthetic smoke entry point are this implementation task's scope, under [D-008](DECISIONS.md#d-008--initial-raw-storage-and-pipeline-environment). This does not implement TLC ingestion, model training, CI, replay or serving. Initial raw storage and dictionary/schema distinctions are authoritative in [Contracts](CONTRACTS.md#source-manifest-and-coverage); runtime evidence is in [Status](STATUS.md).
+
 These are ordered review gates, not dated commitments. Track current progress in [Status](STATUS.md).
 
 | Checkpoint | Review evidence | Coordination |

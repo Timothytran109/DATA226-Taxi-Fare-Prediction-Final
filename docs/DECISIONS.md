@@ -78,6 +78,16 @@ Use a unique identifier, title, actual recording date, status (`Proposed`, `Acce
 - Consequences: record proposal/current-design differences in Project, including the DATA 228 heading, optional streaming, unspecified retraining lifecycle, initial period and rigid size wording. Preserve PDF contents and prior decision/worklog history. D-005's streaming commitments and D-006's retraining/activation behavior remain accepted and unimplemented. Originality, final data scope, technical TBDs and instructor notification evidence remain unresolved; source review is not implementation or instructor-approval evidence.
 - Supersedes: no accepted scope decision. Replaces current source-unavailable/awaiting-verification guidance with the reviewed-source record; historical task-time statements remain intact.
 
+## D-008 — Initial raw storage and pipeline environment
+
+- Date: 2026-11-29.
+- Status: Accepted storage/task direction; runtime choices selected for this implementation.
+- Source/context: user authorizes the initial single-container pipeline and synthetic check. No package manager/dependency metadata previously existed beyond Ruff settings.
+- Decision: raw Yellow Taxi files use `data/raw/yellow/year=YYYY/month=MM/` without spaces around `=`. Future ingestion creates directories automatically and leaves raw bytes unchanged. Keep reviewable source manifests in `configs/source-manifests/`, outside ignored generated data; manifest format remains TBD. Field definitions in the newly supplied dictionary do not finalize observed schemas, cleaning or prediction contracts.
+- Runtime choice/rationale: pip plus exact, hash-checked runtime/build locks is sufficient for the small initial environment. Python 3.12.10 matches the existing Python 3.12 tooling; PySpark 3.5.6 supports Python 3.8+ and Java 17, so select Temurin JRE 17.0.15+6. Official base image indexes are digest pinned. These are deliberately fixed compatible versions, not a claim to be newest; refresh/version upgrades require rechecking and smoke verification. Compatibility references and commands are in [Runbook](RUNBOOK.md#initial-pipeline-container).
+- Consequences: `pipeline` runs local Spark (`local[2]` default), non-root, with local data/artifact mounts and no full-repository mount. No shared storage or other service is established. OS packages still resolve from Debian repositories, so the pins do not promise a bit-for-bit reproducible image. Download metadata/local hashes do not independently prove TLC authenticity. Preserve the nonempty misplaced raw tree until validated migration. Docker implementation is scoped to environment and smoke checks; Kafka streaming, quarterly retraining, ingestion, CI and serving retain their existing commitments without being implemented here.
+- Supersedes: only earlier unresolved initial raw-location/environment/dependency guidance. D-005/D-006/D-007 remain in effect; other design TBDs remain open.
+
 ## Proposals awaiting decisions
 
 No design proposals are accepted by this list. Use new records when concrete options and evidence are ready.

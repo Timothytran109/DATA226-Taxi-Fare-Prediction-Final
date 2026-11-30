@@ -13,21 +13,21 @@ Repository scaffolding is **user-reported completed work**. Local inspection con
 | Area | Locally observed | Capability / verification status |
 |---|---|---|
 | Shared documentation | Requested Markdown populated by this task | Documentation checks recorded in the worklog; no runtime capability implied |
-| Source package | `src/taxi_intelligence/` and functional ingestion, processing, features, models, serving/routes, common, and dashboard packages | Empty `__init__.py` files only; no ingestion, processing, training, API, or UI implemented |
+| Source package | Installed package plus synthetic `smoke.py`; other packages remain empty placeholders | Package/import and local Spark smoke verified; no TLC ingestion, cleaning, training, API or UI implemented |
 | Tests | Unit, integration, fixture directories with placeholders | No executable tests found; no application tests run |
-| Pipelines/configs/Docker | Placeholder directories; empty `.env.example` | No pipeline commands, application configuration, or container definitions found |
-| Python tooling | `pyproject.toml` contains Ruff settings | Does not declare dependencies or establish a working installation; Ruff not run for this documentation task |
+| Pipeline environment | Dockerfile, Compose pipeline service, build allowlist, pinned package/locks, `taxi-smoke`; empty `.env.example` | Image build and synthetic smoke verified; application pipelines remain pending |
+| Python tooling | Packaging metadata, runtime/build locks and preserved Ruff settings | Installed package and pip check passed in image build; targeted Ruff check/format passed |
 | CI | `.github/workflows/.gitkeep` | No workflow implemented or verified |
 | Kafka/replay/streaming/scoring | No executable replay producer, Kafka definitions, streaming job, or scoring integration found | Committed deliverables; unimplemented and unverified |
 | Replay dashboard | Dashboard package remains an empty placeholder | Refresh, progress/count visualization and forecast comparison unimplemented and unverified |
 | Retraining/model management | No training pipeline, scheduler, worker, job records, comparison checks, operator controls or version-loading code found | Scheduled/manual candidates, independent activation, verified reload and rollback unimplemented/unverified; no candidate/artifacts/check results claimed |
-| Data/artifacts/notebooks/reports | Guidance or placeholder files | No source data, trained models, notebooks or reports found |
+| Local data/artifacts | Existing misplaced 49,961,641-byte Parquet-named file preserved; synthetic smoke output added | Source authenticity/schema/coverage unverified; no models/notebooks/reports produced. See data migration guidance. |
 | Reference sources | `docs/references/project-proposal.pdf` and `project-guidelines.pdf` now present | Both complete PDFs reviewed; original proposal is historical, current accepted scope unchanged. Source evidence is not working-system evidence. |
 | Ignore rules | Existing `.gitignore` excludes local data/artifacts except their README files, plus MLflow/local environment outputs | Rules inspected; representative paths checked as documented in the worklog |
 
 ## Planned work
 
-The full target workflow is in [Architecture](ARCHITECTURE.md); [Project](PROJECT.md) owns scope, team responsibilities, success criteria, and checkpoint definitions. Spark batch jobs, MLflow tracking, Kafka historical replay, Spark Structured Streaming, fixed-model demand scoring, FastAPI, Streamlit refresh/replay views, Docker execution, and CI are committed but remain unimplemented. [D-005](DECISIONS.md#d-005--committed-historical-replay-and-streaming) supersedes the old stretch designation. Batch-first is implementation order. No dataset size, evaluation result, successful model run, full-data job, replay, scoring, or service startup has been verified.
+The full target workflow is in [Architecture](ARCHITECTURE.md); [Project](PROJECT.md) owns scope, team responsibilities, success criteria, and checkpoint definitions. Spark product batch jobs, MLflow tracking, Kafka historical replay, Spark Structured Streaming, fixed-model demand scoring, FastAPI, Streamlit refresh/replay views and CI remain unimplemented. Initial Docker environment and synthetic execution are implemented separately. [D-005](DECISIONS.md#d-005--committed-historical-replay-and-streaming) supersedes the old stretch designation. Batch-first is implementation order. No validated TLC coverage, evaluation result, successful model run, full-data job, replay, scoring or application service startup has been verified.
 
 ## Dependencies and blockers
 
@@ -49,3 +49,7 @@ The full target workflow is in [Architecture](ARCHITECTURE.md); [Project](PROJEC
 6. Implement the separate scheduled/manual candidate lifecycle and Model Management page, then verify current-model availability, same-model concurrency prevention, evaluation gates, authorized manual activation, actual consumer reload, prediction attribution and rollback. This is an implementation checkpoint, not evidence these controls exist.
 
 Retraining implementation issue recommendations are in the [retraining handoff](worklogs/retraining-design.md); replay implementation recommendations remain in the [scope-update handoff](worklogs/streaming-scope-update.md). Prior logs remain historical task records. Update this status with evidence links as components become implemented and then verified; do not promote a plan based on file presence alone.
+
+## Initial pipeline verification - 2026-11-29
+
+See [environment worklog](worklogs/pipeline-environment.md) for commands/results. Docker initially reported a missing Desktop Linux engine pipe, then became reachable without assistant reconfiguration. Compose config, image build, installed package/pip check, Python 3.12.10/Java 17.0.15+6/Spark 3.5.6, synthetic transformation, Parquet round trip and shutdown passed. Runtime used non-root UID 10001 and verified write access in both mounts. Two repeat runs, fresh-container persistence, actual Docker context exclusion audit and nonzero failure-path checks all passed as recorded in the task log; these do not implement ingestion, CI, models or services.
