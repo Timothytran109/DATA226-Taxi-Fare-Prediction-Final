@@ -31,5 +31,6 @@ RUN groupadd --gid 10001 pipeline \
     && mkdir -p /app/data /app/artifacts \
     && chown -R pipeline:pipeline /app
 WORKDIR /app
+COPY configs/source-manifests/yellow-2024-01.json /app/configs/source-manifests/yellow-2024-01.json
 USER 10001:10001
 CMD ["taxi-smoke"]

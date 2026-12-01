@@ -1,5 +1,15 @@
 # Project status
 
+## One-month ingestion implementation - 2026-12-01
+
+**PASS** for the initial January 2024 acquisition milestone: final-source Docker build and 18 mocked tests passed; installed `taxi-ingest` acquired a fresh official copy, a second fresh container verified reuse without HTTP or changing bytes/receipt/mtimes, and a separate Spark container decoded all 19 columns. Receipt/footer/Spark counts agree. Exact bytes, hash, retrieval metadata, timestamp observations, generated locations and limitations are in the [implementation worklog](worklogs/one-month-ingestion-implementation.md).
+
+The canonical source has 2,964,624 rows; 18 pickups fall outside the intended month and none are null. Those observations do not fail the acquisition integrity criteria or authorize cleaning. The old misplaced copy remains unchanged and byte-identical, without retrospectively proven provenance. The 2026-11-30 NOT IMPLEMENTED result below remains historical. The current acquisition/receipt/reuse/recovery contract is in [Ingestion](INGESTION.md); broader quality/time/feature/cleaning rules remain unresolved. No cleaning/features/models/Kafka/CI implemented here.
+
+## One-month ingestion verification - 2026-11-30
+
+**NOT IMPLEMENTED** on branch `tim/tlc-ingestion` at `76b0e3b6348eb143b524b57d0ccd2be465b3f999`. The ingestion package is empty; source manifests contain guidance only; no downloader/validation logic, acquisition receipt, ingestion command or focused tests exist. Synthetic Docker smoke success does not establish acquisition. The existing misplaced file is preserved and has no verified pipeline provenance. Per the verification task's Step 1 stop rule, no acquisition, Spark coverage scan or rerun checks were run. See the [verification worklog](worklogs/one-month-ingestion-verification.md) for actual local file identity, skipped checks and implementation handoff. Existing accepted scope and historical runtime evidence below remain unchanged.
+
 Last reviewed: 2026-11-29. Initial evidence is in the [documentation bootstrap](worklogs/documentation-bootstrap.md); documentation and unchanged empty source/pipeline/container/workflow scaffolding were reinspected for the [streaming scope update](worklogs/streaming-scope-update.md). No successful application run is established.
 
 The [retraining design task](worklogs/retraining-design.md) reinspected those placeholders and recorded [D-006](DECISIONS.md#d-006--scheduled-and-manual-candidate-retraining). Retraining, comparison, activation/reload, rollback and Model Management are accepted design only.
@@ -13,7 +23,7 @@ Repository scaffolding is **user-reported completed work**. Local inspection con
 | Area | Locally observed | Capability / verification status |
 |---|---|---|
 | Shared documentation | Requested Markdown populated by this task | Documentation checks recorded in the worklog; no runtime capability implied |
-| Source package | Installed package plus synthetic `smoke.py`; other packages remain empty placeholders | Package/import and local Spark smoke verified; no TLC ingestion, cleaning, training, API or UI implemented |
+| Source package | Installed smoke, manifest-driven acquisition/receipt CLI and read-only Spark inspection | January acquisition/reuse/inspection verified; no cleaning, training, API or UI implemented |
 | Tests | Unit, integration, fixture directories with placeholders | No executable tests found; no application tests run |
 | Pipeline environment | Dockerfile, Compose pipeline service, build allowlist, pinned package/locks, `taxi-smoke`; empty `.env.example` | Image build and synthetic smoke verified; application pipelines remain pending |
 | Python tooling | Packaging metadata, runtime/build locks and preserved Ruff settings | Installed package and pip check passed in image build; targeted Ruff check/format passed |
@@ -21,7 +31,7 @@ Repository scaffolding is **user-reported completed work**. Local inspection con
 | Kafka/replay/streaming/scoring | No executable replay producer, Kafka definitions, streaming job, or scoring integration found | Committed deliverables; unimplemented and unverified |
 | Replay dashboard | Dashboard package remains an empty placeholder | Refresh, progress/count visualization and forecast comparison unimplemented and unverified |
 | Retraining/model management | No training pipeline, scheduler, worker, job records, comparison checks, operator controls or version-loading code found | Scheduled/manual candidates, independent activation, verified reload and rollback unimplemented/unverified; no candidate/artifacts/check results claimed |
-| Local data/artifacts | Existing misplaced 49,961,641-byte Parquet-named file preserved; synthetic smoke output added | Source authenticity/schema/coverage unverified; no models/notebooks/reports produced. See data migration guidance. |
+| Local data/artifacts | Fresh canonical January file/receipt and verification evidence; old copy and smoke output preserved | One-file integrity/readability/provenance recorded; actual timestamp outliers observed. Local hash is not independent authenticity proof. |
 | Reference sources | `docs/references/project-proposal.pdf` and `project-guidelines.pdf` now present | Both complete PDFs reviewed; original proposal is historical, current accepted scope unchanged. Source evidence is not working-system evidence. |
 | Ignore rules | Existing `.gitignore` excludes local data/artifacts except their README files, plus MLflow/local environment outputs | Rules inspected; representative paths checked as documented in the worklog |
 

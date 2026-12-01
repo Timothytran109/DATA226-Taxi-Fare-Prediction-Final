@@ -8,7 +8,7 @@ For every accepted contract record: identifier/version, status, producer, consum
 
 | Boundary | Agreed | Producer → consumers | Open before implementation |
 |---|---|---|---|
-| Source/manifest | NYC TLC Yellow Taxi trip data; raw inputs unchanged; small subset first | Tim → processing and both task owners | Files/period, manifest schema, lookup version, integrity/coverage checks |
+| Source/manifest | Yellow Taxi January 2024 manifest/receipt v1; raw inputs unchanged; small subset first | Tim → processing and both task owners | Broader files/period, lookup version, dataset quality/coverage rules |
 | Cleaned trips/common features | Spark cleaning and schema normalization | Tim → Kaushik and Tramy | Field mapping, types, quality rules, time semantics, common feature definitions |
 | Demand dataset | Zone-hour aggregation for next-hour pickup count prediction | Kaushik → demand training/serving | Time grid, coverage/zero rules, target interval, lags, issue time |
 | Fare dataset | Trip-level fare estimation | Tramy → fare training/serving | Fare definition, prediction time, available features, exclusions |
@@ -22,7 +22,7 @@ Ownership details remain in [Project](PROJECT.md).
 
 ## Source manifest and coverage
 
-**Status:** manifest required; versioned manifests belong in [configs/source-manifests/](../configs/source-manifests/README.md), separate from ignored generated data. Schema remains TBD. Grain proposed for review: one record per source file/version; no manifest key is approved.
+**Status:** manifest required; versioned manifests belong in [configs/source-manifests/](../configs/source-manifests/README.md), separate from ignored generated data. Initial manifest version 1 now selects one January 2024 file; see [Ingestion contract](INGESTION.md) for implemented acquisition/receipt fields and policies. Broader dataset contracts, cleaning and prediction targets remain TBD.
 
 Initial raw storage is `data/raw/yellow/year=YYYY/month=MM/` (no spaces around `=`); ingestion must create directories automatically and preserve raw bytes. Directory existence is not downloaded/validated coverage. The [Yellow Taxi dictionary](references/data_dictionary_trip_records_yellow.pdf) defines source field meanings, not observed per-file fields/types or accepted cleaning/target rules. Inspect each source schema and record differences. Download metadata/local hashes support provenance/change detection, not authenticity without independent trusted verification. No source authenticity guarantee is currently established.
 
@@ -34,7 +34,7 @@ Initial raw storage is `data/raw/yellow/year=YYYY/month=MM/` (no spaces around `
 | Schema and lookup evidence | Observed schema/version, relevant taxi-zone lookup/version, normalization mapping |
 | Local reference | Resolvable raw file location under the eventual storage convention |
 
-Types, field names, required values, uniqueness, and update behavior are TBD. The initial 2019–2025 suggestion does not establish source coverage. Missing coverage must remain distinguishable from zero observations downstream.
+Beyond the implemented one-file acquisition contract, broader manifest/coverage requirements remain TBD. The initial 2019–2025 suggestion does not establish source coverage. Missing coverage must remain distinguishable from zero observations downstream.
 
 ## Cleaned trips and common features
 

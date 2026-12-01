@@ -12,8 +12,10 @@ Team: Timothy Tran, Kaushik Hariharan, Tramy Nguyen
 
 Initial pipeline container and synthetic smoke entry point are implemented.
 Runtime checks and their scope are recorded in [Status](docs/STATUS.md) and the
-[environment worklog](docs/worklogs/pipeline-environment.md). TLC ingestion,
-cleaning, model training, Kafka, CI and application services remain unimplemented.
+[environment worklog](docs/worklogs/pipeline-environment.md). Manifest-driven January 2024 ingestion is now implemented; see the
+[ingestion runbook](docs/RUNBOOK.md#one-month-tlc-ingestion) and dated evidence
+before inferring acquisition success. Cleaning, model training, Kafka, CI and
+application services remain unimplemented.
 
 Features described below are planned unless marked implemented.
 See [Project Status](docs/STATUS.md) for verified capabilities,

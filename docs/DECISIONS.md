@@ -88,6 +88,16 @@ Use a unique identifier, title, actual recording date, status (`Proposed`, `Acce
 - Consequences: `pipeline` runs local Spark (`local[2]` default), non-root, with local data/artifact mounts and no full-repository mount. No shared storage or other service is established. OS packages still resolve from Debian repositories, so the pins do not promise a bit-for-bit reproducible image. Download metadata/local hashes do not independently prove TLC authenticity. Preserve the nonempty misplaced raw tree until validated migration. Docker implementation is scoped to environment and smoke checks; Kafka streaming, quarterly retraining, ingestion, CI and serving retain their existing commitments without being implemented here.
 - Supersedes: only earlier unresolved initial raw-location/environment/dependency guidance. D-005/D-006/D-007 remain in effect; other design TBDs remain open.
 
+## D-009 — Initial manifest-driven January acquisition
+
+- Date: 2026-12-01.
+- Status: Implementation policy selected within the user's authorized one-month ingestion task; verification evidence is separate.
+- Source/context: explicitly implement the previously missing milestone, preserve the misplaced file, acquire a fresh official copy, and provide traceable safe reruns/recovery.
+- Decision: use the version-controlled January 2024 manifest and installed `taxi-ingest` CLI; stream into destination-local temporary files, inspect Parquet metadata, publish without replacing existing names, and retain an ignored version-1 acquisition receipt. Use an exclusive lock, immutable verified reuse without HTTP/history rewriting, and operator review for incomplete/unverified states. See [Ingestion contract](INGESTION.md) for exact fields, timeout/retry/publication/recovery behavior.
+- Rationale: small reusable acquisition foundation with traceability and conservative collision/crash handling, without implementing cleaning or ingestion of other months.
+- Consequences: PyArrow 19.0.1 is a pinned metadata dependency. Only the required manifest is added to the Docker context/image. Hard-link publication requires filesystem support and is not a multi-file/power-loss transaction; orphan states fail closed rather than fabricate history. Old raw copy is never silently adopted, moved or deleted. Read-only Spark observations are separate from source-month selection and model/cleaning contracts. Actual runtime results are in the [implementation log](worklogs/one-month-ingestion-implementation.md).
+- Supersedes: earlier no-implementation/manifest-schema-TBD guidance for this one-file acquisition only; historical NOT IMPLEMENTED evidence remains dated. D-005/D-006 and existing source-authority decisions remain unchanged.
+
 ## Proposals awaiting decisions
 
 No design proposals are accepted by this list. Use new records when concrete options and evidence are ready.

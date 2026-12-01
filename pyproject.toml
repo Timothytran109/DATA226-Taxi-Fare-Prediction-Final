@@ -7,10 +7,12 @@ name = "taxi-intelligence"
 version = "0.1.0"
 description = "NYC Taxi Intelligence pipeline"
 requires-python = ">=3.12,<3.13"
-dependencies = ["pyspark==3.5.6"]
+dependencies = ["pyspark==3.5.6", "pyarrow==19.0.1"]
 
 [project.scripts]
 taxi-smoke = "taxi_intelligence.smoke:main"
+taxi-ingest = "taxi_intelligence.ingestion.cli:main"
+taxi-inspect = "taxi_intelligence.ingestion.inspect:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
