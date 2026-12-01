@@ -9,6 +9,11 @@ docker/**
 !src/
 src/**
 !src/**/*.py
+!configs/
+configs/**
+!configs/source-manifests/
+configs/source-manifests/**
+!configs/source-manifests/yellow-2024-01.json
 # Defense in depth even if accidentally placed inside src.
 **/__pycache__/**
 **/*.pyc

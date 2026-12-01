@@ -1,4 +1,8 @@
 # Pipeline runtime. PyPI release SHA-256 values; update with pyproject.toml.
+pyarrow==19.0.1 \
+    --hash=sha256:b4c4156a625f1e35d6c0b2132635a237708944eb41df5fbe7d50f20d20c17832 \
+    --hash=sha256:d383591f3dcbe545f6cc62daaef9c7cdfe0dff0fb9e1c8121101cabe9098cfa6 \
+    --hash=sha256:5bd1618ae5e5476b7654c7b55a6364ae87686d4724538c24185bbb2952679960
 pyspark==3.5.6 \
     --hash=sha256:f8b1c4360e41ab398c64904fae08740503bcb6bd389457d659fa6d9f2952cc48
 py4j==0.10.9.7 \

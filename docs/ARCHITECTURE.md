@@ -115,3 +115,7 @@ The separate **Model Management** page offers demand/fare selection, planned dat
 Implement batch foundations and evaluated models first, then replay/streaming integration, then verify the complete API/UI demonstration. This ordering does not reduce the committed scope.
 
 Approve consequential choices through [Decisions](DECISIONS.md), update contracts, and add verified operations to the [runbook](RUNBOOK.md). The compact diagram is a starting point for the report; detailed accepted table structures are still pending contract work.
+
+## Initial acquisition implementation - 2026-12-01
+
+The source acquisition layer now has a manifest-driven one-file CLI, streamed temporary downloads, Parquet metadata/hash validation, ignored receipts and verified reuse. Only the required source manifest is embedded in the pipeline image. This extends the initial environment scope; other processing/model/streaming/service components remain pending. See [Ingestion](INGESTION.md) for contracts and [Status](STATUS.md) for runtime evidence. Read-only Spark inspection does not implement cleaning or temporal feature semantics.

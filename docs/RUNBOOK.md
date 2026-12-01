@@ -40,9 +40,30 @@ When implementing a procedure, replace its pending section with prerequisites an
 
 The initial runtime and mounts are implemented above. Kafka connectors, future services/training dependencies, data/time/split settings, tracking access and application configuration still need contracts and implementation. No credentials belong in tracked examples.
 
-## Data acquisition — pending
+## One-month TLC ingestion
 
-Implement a selected small-subset download and validation procedure, source/lookup provenance, integrity checks, missing-file handling, and unchanged raw storage. Confirm the manifest contract and output paths in [Contracts](CONTRACTS.md) and [data guidance](../data/README.md). Record measured coverage and volume, not assumptions.
+Implementation uses the [versioned January manifest](../configs/source-manifests/yellow-2024-01.json). The authoritative [ingestion contract](INGESTION.md) describes metadata validation, ignored receipts, immutable reuse and crash/lock recovery. It does not finalize cleaning, model inputs or timezone semantics. Read the [implementation evidence](worklogs/one-month-ingestion-implementation.md) for actual results/platform limitations.
+
+From repository root, PowerShell:
+
+Run in order and stop on any nonzero exit; do not continue against an old image after a failed build.
+
+```powershell
+docker compose config --quiet
+docker compose build pipeline
+docker compose run --rm -v "./tests:/app/tests:ro" pipeline python -m unittest discover -s /app/tests/unit -v
+docker compose run --rm pipeline taxi-ingest
+docker compose run --rm pipeline taxi-ingest
+docker compose run --rm pipeline taxi-inspect --file /app/data/raw/yellow/year=2024/month=01/yellow_tripdata_2024-01.parquet --month 2024-01
+```
+
+The first acquisition must report `acquired`; the second verifies bytes/metadata/receipt and reports `reused` without a full download or rewriting original retrieval metadata. Each Compose run is a fresh container, so the rerun also tests persistence. The tests mount test code read-only, never host application code. `taxi-smoke` is unchanged and can still run independently. The image contains only the required source manifest; it is not downloaded at build time.
+
+Receipt path: `data/raw/yellow/year=2024/month=01/yellow_tripdata_2024-01.parquet.receipt.json`. Raw files, receipts, locks and partials under data stay ignored. Only manifest metadata belongs in Git. For an isolated diagnostic acquisition use `taxi-ingest --data-root /app/data/_verification/fresh-download`; the manifest remains unchanged and its path below data is retained. Record that generated location; never use it to silently replace canonical outputs.
+
+The existing `data/raw/year=2024/month=01/` file is preserved, not adopted or moved. Compare hashes only after fresh acquisition; equality does not retrospectively establish the old copy's provenance. Inspection reads all rows/columns and reports quality observations separately; it never cleans or rewrites raw records. A final file without a valid receipt or an existing lock requires explicit operator review per the recovery contract, not an overwrite flag. No automatic stale-lock removal is provided.
+
+The earlier [2026-11-30 NOT IMPLEMENTED verdict](worklogs/one-month-ingestion-verification.md) remains historical evidence; see the dated implementation log for new results rather than treating earlier smoke checks as ingestion proof.
 
 ## Processing and features — pending
 

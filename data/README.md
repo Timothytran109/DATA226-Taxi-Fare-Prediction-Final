@@ -27,3 +27,7 @@ Migration plan: establish provenance/hash, inspect readability/schema/month cove
 ## Container storage
 
 Compose binds each teammate's local `data/` to `/app/data` and `artifacts/` to `/app/artifacts`. This is persistent local storage, not a shared data service. The synthetic check overwrites only `/app/data/_smoke/pipeline.parquet`; it never touches raw inputs. See [Runbook](../docs/RUNBOOK.md#initial-pipeline-container) for commands and permissions.
+
+## January acquisition follow-up - 2026-12-01
+
+A fresh canonical January 2024 file was acquired and verified through Docker; the original misplaced file remains unchanged. Their SHA-256 hashes match. This establishes byte equality, not original-copy provenance. See [implementation evidence](../docs/worklogs/one-month-ingestion-implementation.md) and [ingestion/receipt/recovery policy](../docs/INGESTION.md). The earlier migration plan remains historical; no old-copy move/deletion or adoption was performed. Other months and processing remain pending. Acquisition integrity does not imply every pickup timestamp lies in the filename's month.
