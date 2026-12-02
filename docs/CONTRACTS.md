@@ -10,13 +10,13 @@ For every accepted contract record: identifier/version, status, producer, consum
 |---|---|---|---|
 | Source/manifest | Yellow Taxi January 2024 manifest/receipt v1; raw inputs unchanged; small subset first | Tim → processing and both task owners | Broader files/period, lookup version, dataset quality/coverage rules |
 | Cleaned trips/common features | Spark cleaning and schema normalization | Tim → Kaushik and Tramy | Field mapping, types, quality rules, time semantics, common feature definitions |
-| Demand dataset | Zone-hour aggregation for next-hour pickup count prediction | Kaushik → demand training/serving | Time grid, coverage/zero rules, target interval, lags, issue time |
-| Fare dataset | Trip-level fare estimation | Tramy → fare training/serving | Fare definition, prediction time, available features, exclusions |
+| Demand dataset | [January v1 zone-hour pickup targets](#january-hourly-demand-targets-v1) | Tim → Kaushik | Broader coverage/DST, source availability, feature and serving contracts |
+| Fare dataset | Trip-level fare estimation; local pilot targets pre-trip metered `fare_amount` ([consumer defaults](#verified-local-consumer-defaults)) | Tramy → fare training/serving | Team acceptance of fare definition, prediction time, available features, exclusions |
 | Historical replay | Held-out chronological historical trip events through Kafka | Tim → Spark streaming ingestion | Event schema/topic/key/identity, clock/speed/order, simulated availability and reset |
 | Streaming aggregation → scoring | Spark Structured Streaming updates feed fixed-model demand inference | Tim → Kaushik; contract jointly defined | Event-time/window/lag semantics, interface, triggers, checkpoint/recovery and duplicate policy |
 | Model handoff | Spark MLlib models; MLflow tracking; independent task versions and gated manual activation | Task model owners → Kaushik (serving), Tramy (UI/results) | Artifact structure, retrieval, preprocessing/runtime and verified reload mechanisms; numerical checks |
 | Candidate lifecycle | Independent demand/fare versions; scheduled/manual shared pipeline; gated manual activation and rollback | Model owners → execution/serving/UI consumers | Concrete job, worker, scheduler, persistence, authorization and reload mechanisms; numerical checks |
-| API/UI | FastAPI demand outputs and separate fare prediction; Streamlit replay/prediction/evaluation views | Kaushik → Tramy; Tim supplies replay/observed-count information | Prediction storage/retrieval, routes, payloads, errors, evaluation access and refresh |
+| API/UI | FastAPI demand outputs and separate fare prediction; Streamlit replay/prediction/evaluation views. Local routes are implemented as [proposed defaults](#verified-local-consumer-defaults) | Kaushik → Tramy; Tim supplies replay/observed-count information | Team review of routes/payloads/errors, live prediction storage/retrieval, evaluation access and refresh |
 
 Ownership details remain in [Project](PROJECT.md).
 
@@ -38,6 +38,8 @@ Beyond the implemented one-file acquisition contract, broader manifest/coverage 
 
 ## Cleaned trips and common features
 
+**January v1 is now authorized and versioned:** [validation contract](VALIDATION.md), [machine-readable version 1](../configs/contracts/yellow-january-v1.json). It routes original trip occurrences to accepted/quarantine using pickup NTZ presence, January bounds and geographic pickup mapping only. Original values/types and unrelated nulls are preserved, with explicit reasons/quality/provenance columns. No common features or prediction-target schema is established by this step. Remaining broader rules in this section are TBD beyond this limited accepted contract.
+
 **Agreed grain:** a retained source trip record after documented quality decisions. There is no agreed reliable natural trip primary key. Do not blindly deduplicate identical-looking trips; document evidence and approval before deduplication. Any technical lineage identifier would need its own generation and rerun contract.
 
 | Logical content to define | Fields/types/constraints status |
@@ -48,22 +50,62 @@ Beyond the implemented one-file acquisition contract, broader manifest/coverage 
 | Common features | Names, formulas, types, availability time, and consumers TBD |
 | Lineage and quality | Source linkage, rejection reasons, reconciliation counts, retention format TBD |
 
-Before acceptance: establish input/output row reconciliation, schema drift policy, join uniqueness/cardinality, unmatched-zone handling, and output write/rerun behavior. Detailed field-level table structures for the report must come from accepted mappings, not this planning checklist.
+For January v1, source-multiset reconciliation, unique-key geographic lookup handling, explicit zone reasons and narrow publication/reuse are defined in Validation. Broader schema drift/mapping rules remain open. Detailed table structures must distinguish original fields from the six added validation columns; no trip primary key is claimed.
 
 ## Demand features and target
 
 **Agreed:** aggregate observed pickups by taxi zone/hour and predict next-hour pickup counts. These counts are not unmet demand or available supply.
 
-- Grain: zone-hour; which timestamp represents the target/feature interval and how it is encoded remain TBD.
-- Fields/types/constraints: zone identifier, interval identity, count, coverage indicator, calendar/lag/rolling features are conceptual needs only; exact names, types, nullability, uniqueness, count bounds, and keys TBD.
-- Temporal contract: select timezone; define repeated/skipped daylight-saving hours; define interval boundaries, forecast issue time, target hour, source latency/cutoff, and which lag history is available then.
-- Coverage: define the expected zone-hour grid, valid zero-pickup cells, missing/partial source coverage, and incomplete interval handling. Do not fill unknown coverage with zero.
-- Leakage: no target/future hour may enter lag/rolling features. Chronological split dates, window-boundary handling, baseline(s), metric definitions, and test policy TBD.
-- Serving: updated features from replayed events trigger inference with the fixed trained demand model at agreed simulated issue times. Feature-history access, scoring placement/trigger interface, and prediction retrieval remain TBD. Historical replay is the source; no external live feed is assumed.
+### January hourly demand targets v1
+
+[D-011](DECISIONS.md#d-011--january-hourly-demand-targets) authorizes this historical batch contract. Tim supplies the output to Kaushik. The grid has one row per geographic pickup zone in the pinned January validation lookup and one row per hour in `[2024-01-01 00:00:00, 2024-02-01 00:00:00)` for each zone. The composite key is `(zone_id, pickup_hour)`.
+
+| Field | Spark type | Contract |
+|---|---|---|
+| `zone_id` | `int` | Required. TLC geographic pickup location ID under the [validation rules](VALIDATION.md#zone-lookup), including EWR. |
+| `pickup_hour` | `timestamp_ntz` | Required. Source clock hour at its start, with minute, second and fractional second zero. |
+| `pickup_count` | `bigint` | Count of accepted pickup occurrences in `[pickup_hour, pickup_hour + 1 hour)`. Nonnegative when covered and null when missing. |
+| `coverage_status` | `string` | Required. `covered` for verified monthly input coverage or `missing` for a known uncovered hour. |
+
+The Parquet reader exposes nullable fields. The producer validates required values and keys at readback. A covered hour with no accepted pickups has count zero. A known uncovered hour has a null target. The verified monthly TLC file, matching receipts, and validation evidence support January input coverage, with no documented source gap for this batch. The file can omit real pickups, and it supplies no arrival timestamps to establish issue-time availability. The January job requires the sum of published counts to equal the verified accepted row count and fails if known gaps would hide accepted records.
+
+The target is the recorded pickup count for the hour starting at `pickup_hour`. At that hour's start, a forecast can use only information available by the issue time. Preserve the source NTZ clock values. Timezone interpretation, DST behavior for other months, source latency, and feature definitions remain open. The dated January evaluation split and lag history handling are in the [team handoff](handoffs/demand-and-serving.md#kaushik--demand-model-evaluation-and-serving).
+
+The producer stages and checks Parquet before publishing to a separate identity-scoped directory. The report records lineage, schema, coverage, counts and file inventory. The [runbook](RUNBOOK.md#january-hourly-pickup-targets) covers exact input selection, immutable reuse and verification. Serving still depends on the separate streaming and scoring contracts below.
+
+### January batch delay simulation v1
+
+[D-012](DECISIONS.md#d-012--january-batch-delay-pilot) defines the January experiment. Tim supplies one row per `(scenario, zone_id, issue_hour)` for each geographic zone and each source-clock hour from Jan 25 through Jan 31. All three scenarios use the same keys. `target_hour` equals `issue_hour`, which is the start of the predicted hour. The NTZ clock is preserved.
+
+| Field | Spark type | Meaning |
+|---|---|---|
+| `scenario` | `string` | `complete`, `spread`, or `concentrated`. Use to group results. |
+| `zone_id` | `int` | Geographic TLC zone ID. |
+| `issue_hour`, `target_hour` | `timestamp_ntz` | Start of the forecast hour in the source clock. |
+| `target_pickup_count` | `bigint` | Published pickup count for the target hour. Evaluation only. |
+| `target_coverage_status` | `string` | Target source coverage. Evaluation only. |
+| `observed_previous_hour_pickup_count` | `bigint` | Covered count at `t−1` less the simulated withheld count. Null for missing source coverage. |
+| `previous_hour_coverage_status` | `string` | Published coverage of the previous hour. |
+| `delayed_pickup_count` | `bigint` | Simulated number withheld for this zone and issue hour. Always zero in the control or with missing prior-hour coverage. Diagnostic only. |
+| `simulated_incomplete_history` | `boolean` | True when a positive count was withheld at this issue time. Use for fallback routing. |
+| `restored_two_hours_ago_pickup_count` | `bigint` | Published count at `t−2`. Any pickups withheld at the preceding issue time are available again. |
+| `two_hours_ago_coverage_status` | `string` | Published coverage at `t−2`. |
+| `weekly_lag_pickup_count` | `bigint` | Published same-zone count at `t−7 days`, identical across scenarios. |
+| `weekly_lag_coverage_status` | `string` | Published coverage of the weekly lag. |
+
+Coverage fields retain `covered` or `missing` from the hourly source, with counts null only for missing coverage. A covered zero stays an observation. The simulation flag describes withholding, and underlying source coverage remains separately available. Parquet exposes nullable fields. Key, status, flag, and withheld count values are required in validated rows.
+
+Score from the sibling `scoring/` Parquet and select the frozen model's explicit feature list. The scoring projection physically excludes both evaluation-only target fields and `delayed_pickup_count`, which can reconstruct the undegraded previous count when combined with the observed count. It retains the issue/target identifiers, lag values, source coverage, and simulation routing flag. Use `scenarios/` to join evaluation labels to predictions after scoring. Field metadata records the roles in the Spark schema.
+
+The pilot requests the integer floor of 10% of covered prior-hour pickups. Spread samples across all covered geographic zones. Concentrated samples only across the ten zones ranked highest by Jan 1–21 covered pickups, with ties by ascending zone ID. The smaller available capacity caps both budgets at each issue hour. Each treatment independently samples without replacement by ordinal slots in ascending zone ID order, using seed 226 and a SHA-256-derived seed for each issue hour and scenario. The report records the frozen ranking, allocation rule, realized budget, shortfall and affected-zone counts per issue hour. Historical arrival times are unavailable, so lag availability and withholding here are experiment assumptions. The observed source targets and weekly lag stay fixed.
+
+See the [runbook](RUNBOOK.md#january-batch-delay-simulation) for immutable publication and readback and the [team handoff](handoffs/demand-and-serving.md#tim--shared-inputs-experiment-and-replay) for actual results.
 
 ## Historical replay and streaming contracts
 
 **Agreed:** Kafka historical replay and Spark Structured Streaming are committed deliverables under [D-005](DECISIONS.md#d-005--committed-historical-replay-and-streaming). Replay events update features and invoke the fixed active demand model; they do not retrain it. Scheduled/manual candidate retraining is a separate lifecycle under [D-006](DECISIONS.md#d-006--scheduled-and-manual-candidate-retraining). Timothy and Kaushik jointly define the aggregation-to-scoring contract, with each responsible for their own component's correctness.
+
+The bounded [Midtown Center replay pilot](worklogs/january-kafka-replay.md#artifact-identities-and-event-layout) uses a dedicated topic with aggregate count deltas and simulated availability. The cutoff admits only available history from closed source hours. The checkpoint resumes for the next issue hour and restores the withheld count, with the forecast already published. These conventions apply to this pilot. The broader replay contract remains open.
 
 All implementation choices below are **TBD**, not approved examples or defaults:
 
@@ -88,15 +130,21 @@ Training/inference transformations must remain consistent. Updated inputs trigge
 
 ## Fare features and target
 
-**Agreed grain:** trip-level prediction. **TBD:** whether the target means base fare or another amount, its currency/unit/type, exclusions, null/range policy, and prediction moment.
+**Agreed grain:** trip-level prediction. **TBD:** whether the target means base fare or another amount, its currency/unit/type, exclusions, null/range policy, and prediction moment. The January and February experiments use `fare_amount` in USD with a geographic drop-off zone and a finite positive fare, with recorded pickup time as a proxy for requested time; see the [fare handoffs](START_HERE.md#artifact-lineage). That pilot choice is not yet a team-accepted contract.
 
 Candidate feature categories for review include zone/time information and trip characteristics available at the agreed prediction moment; these are illustrative, unapproved examples, not a feature list. Actual post-trip distance is not automatically available pre-trip. Its use requires an explicit scenario and availability contract; the same review applies to duration and other post-trip measurements.
 
 Before acceptance: define feature names/types/order, required versus optional inputs, missing/unseen category behavior, units, source mappings, target leakage exclusions, chronological splits, preprocessing fit boundaries, baselines, and metrics. Keep training and inference transformations consistent.
 
+## Verified local consumer defaults
+
+The combined local app serves `POST /fare/estimate` and `GET /demand/forecast`. The fare target is pre-trip metered USD (`fare_amount`), the estimator is the January plain route median with overall-median fallback, and the accepted request time has no effect. January historical demand uses the weekly forecast as the primary value, with actuals and simulated comparisons from the pinned saved artifact. The February GBT and route-and-time rule have no serving consumer. The isolated replay uses its own output and the frozen January linear model. Exact fields and artifact overrides are in the [combined API handoff](handoffs/combined-api.md) and [Runbook](RUNBOOK.md#one-demo-sequence).
+
+The February pilot preserved the January hourly rules, including eligible zones, covered zero and missing coverage. It checked exact cross-month lags on the NTZ clock. Broader coverage and DST policy remain open.
+
 ## API requests and responses
 
-**Status:** FastAPI accepted; routes, methods, payload fields, types, and schemas all TBD. No runnable examples or approved endpoint names exist yet.
+**Status:** FastAPI accepted. Two local demo routes, `POST /fare/estimate` and `GET /demand/forecast`, are implemented and verified with examples in the [combined API](handoffs/combined-api.md) and [demand API](handoffs/demand-api.md) handoffs. Their names and schemas remain proposed pending owner and consumer review. The table lists what acceptance still has to settle.
 
 | Contract section | Required agreement |
 |---|---|

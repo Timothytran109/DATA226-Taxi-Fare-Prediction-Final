@@ -1,6 +1,6 @@
 # Task worklogs and handoffs
 
-Use one worklog per task. A worklog is the task's progress record and handoff; do not create a separate competing handoff system. The existing `docs/handoffs/` directory contains only a preserved `.gitkeep`; future handoffs belong here. If substantive legacy handoffs appear, retain their content and reconcile/link them into the corresponding task worklog.
+Use one worklog per task. A worklog is the task's progress record and handoff; do not create a separate competing handoff system. Current component handoffs are indexed from [Teammate Start Here](../START_HERE.md). Preserve dated worklogs and link follow-up evidence.
 
 ## Naming and lifecycle
 

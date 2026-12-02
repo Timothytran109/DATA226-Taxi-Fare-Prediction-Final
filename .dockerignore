@@ -3,9 +3,11 @@
 !pyproject.toml
 !requirements.lock
 !build-requirements.lock
+!requirements.notebook.lock
 !docker/
 docker/**
 !docker/Dockerfile.pipeline
+!docker/Dockerfile.notebook
 !src/
 src/**
 !src/**/*.py
@@ -14,6 +16,12 @@ configs/**
 !configs/source-manifests/
 configs/source-manifests/**
 !configs/source-manifests/yellow-2024-01.json
+!configs/source-manifests/yellow-2024-02.json
+!configs/source-manifests/taxi-zones.json
+!configs/contracts/
+configs/contracts/**
+!configs/contracts/yellow-january-v1.json
+!configs/contracts/yellow-february-v1.json
 # Defense in depth even if accidentally placed inside src.
 **/__pycache__/**
 **/*.pyc

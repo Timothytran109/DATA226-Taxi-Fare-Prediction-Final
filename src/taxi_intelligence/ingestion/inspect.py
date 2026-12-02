@@ -10,17 +10,13 @@ from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
 
-def inspect_file(path, month):
-    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
-        raise ValueError("Month must be YYYY-MM")
+def create_spark_session(app_name="tlc-raw-inspection"):
     master = os.environ.get("SPARK_MASTER", "local[2]")
     if not re.fullmatch(r"local\[[1-9][0-9]*\]", master):
         raise ValueError("SPARK_MASTER must be local[N]")
-    year, number = map(int, month.split("-"))
-    following = f"{year + (number == 12):04d}-{number % 12 + 1:02d}-01"
     spark = (
         SparkSession.builder.master(master)
-        .appName("tlc-raw-inspection")
+        .appName(app_name)
         .config("spark.sql.session.timeZone", "UTC")
         .config("spark.sql.parquet.inferTimestampNTZ.enabled", "true")
         .config("spark.sql.parquet.aggregatePushdown", "false")
@@ -28,6 +24,16 @@ def inspect_file(path, month):
         .config("spark.driver.host", "127.0.0.1")
         .getOrCreate()
     )
+    return spark
+
+
+def inspect_file(path, month, *, spark=None):
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
+        raise ValueError("Month must be YYYY-MM")
+    year, number = map(int, month.split("-"))
+    following = f"{year + (number == 12):04d}-{number % 12 + 1:02d}-01"
+    owns_session = spark is None
+    spark = spark if spark is not None else create_spark_session()
     try:
         spark.sparkContext.setLogLevel("WARN")
         frame = spark.read.parquet(path)
@@ -68,7 +74,8 @@ def inspect_file(path, month):
             "non_null_counts": counts,
         }
     finally:
-        spark.stop()
+        if owns_session:
+            spark.stop()
 
 
 def main():

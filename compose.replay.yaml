@@ -1,0 +1,58 @@
+name: data226-january-replay
+
+services:
+  kafka:
+    image: confluentinc/cp-kafka:7.8.0@sha256:adc392d28a1e99e8c9a1ec7f087e9e91041837b35b8b7cc8b8a691b82dd581b0
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,CONTROLLER://0.0.0.0:29093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+      KAFKA_LOG_DIRS: /tmp/january-demo-kafka
+    healthcheck:
+      test: ["CMD", "kafka-topics", "--bootstrap-server", "kafka:29092", "--list"]
+      interval: 5s
+      timeout: 10s
+      retries: 12
+      start_period: 10s
+    mem_limit: 1536m
+
+  replay:
+    image: ${REPLAY_PIPELINE_IMAGE:-data-226-final-project-pipeline:latest}
+    depends_on:
+      kafka:
+        condition: service_healthy
+    user: "${PIPELINE_UID:-10001}:${PIPELINE_GID:-10001}"
+    init: true
+    cpus: 2
+    mem_limit: 3g
+    environment:
+      PYTHONPATH: /app/task-src
+      SPARK_MASTER: "local[2]"
+      PYSPARK_SUBMIT_ARGS: >-
+        --conf spark.jars.ivySettings=/app/replay-ivy.xml
+        --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.6
+        pyspark-shell
+    volumes:
+      - ./src:/app/task-src:ro
+      - ./data:/app/data:ro
+      - ./artifacts:/app/artifacts:ro
+      - ./data/replay/midtown-center:/app/replay
+      - ./requirements.demand-model.lock:/app/requirements.demand-model.lock:ro
+      - ./docker/replay-ivy.xml:/app/replay-ivy.xml:ro
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        python -m pip install --user --disable-pip-version-check --require-hashes -r /app/requirements.demand-model.lock
+        exec python -m taxi_intelligence.replay.january_midtown run

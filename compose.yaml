@@ -1,3 +1,7 @@
+# Fixed so the image is data-226-final-project-pipeline in any clone directory;
+# the notebook and replay Compose files refer to that name.
+name: data-226-final-project
+
 services:
   pipeline:
     build:

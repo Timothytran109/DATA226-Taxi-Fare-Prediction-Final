@@ -32,5 +32,9 @@ RUN groupadd --gid 10001 pipeline \
     && chown -R pipeline:pipeline /app
 WORKDIR /app
 COPY configs/source-manifests/yellow-2024-01.json /app/configs/source-manifests/yellow-2024-01.json
+COPY configs/source-manifests/yellow-2024-02.json /app/configs/source-manifests/yellow-2024-02.json
+COPY configs/source-manifests/taxi-zones.json /app/configs/source-manifests/taxi-zones.json
+COPY configs/contracts/yellow-january-v1.json /app/configs/contracts/yellow-january-v1.json
+COPY configs/contracts/yellow-february-v1.json /app/configs/contracts/yellow-february-v1.json
 USER 10001:10001
 CMD ["taxi-smoke"]

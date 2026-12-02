@@ -1,8 +1,32 @@
-# Planned architecture
+# Architecture
 
 This is the accepted project direction from supplied context, not a deployed system. [Status](STATUS.md) records verified implementation. [Project](PROJECT.md) defines scope and ownership; [Contracts](CONTRACTS.md) defines boundaries.
 
-## System flow
+## Verified local execution
+
+Verified acquisition and validation produce two monthly batches and hourly grids. Batch evaluation writes separate January and February artifacts. The combined FastAPI app reads the pinned saved January demand comparison and January plain route-median fare export, and the two Streamlit pages call it. The offline GBT and route-and-time rule remain separate. MLflow imports saved January reports.
+
+```mermaid
+flowchart LR
+    TLC["TLC Jan and Feb 2024 files"] --> VAL["Spark validation: accepted and quarantine"]
+    VAL --> HOUR["Zone-hour grids"]
+    HOUR --> DEM["Baselines, delay scenarios, MLlib models"]
+    VAL --> FARE["Fare medians and models"]
+    DEM --> SAVED["Pinned January comparison"]
+    FARE --> EXPORT["Pinned January route medians"]
+    SAVED --> API["Combined FastAPI"]
+    EXPORT --> API
+    API --> UI["Two Streamlit pages"]
+    DEM --> KAFKA["Isolated Kafka and Structured Streaming replay, one case"]
+    DEM --> MLF["MLflow import of January reports"]
+    FARE --> MLF
+```
+
+February GBT and the February route-and-time fare rule are offline outputs with no consumer.
+
+Kafka and Spark Structured Streaming run the isolated Midtown Center pilot, with an explicit cutoff, restored late history and a frozen January model. It writes a replay-specific local forecast and report. Dashboard retrieval of live replay state is future work. See [Start Here](START_HERE.md) and the [verified Runbook](RUNBOOK.md#teammate-demo-and-reproduction).
+
+## Target system flow
 
 ```mermaid
 flowchart LR
@@ -95,7 +119,7 @@ Demand outputs flow through an unresolved prediction storage/retrieval boundary 
 
 Interactive fare prediction remains a separate path using its trained fare model and agreed request inputs. It does not require replay-triggered fare scoring. Fare target and prediction-time feature availability still need agreement.
 
-Streamlit uses **Historical replay — live processing** and will visualize replay progress, observed pickups, demand forecasts, and evaluation alongside the fare interaction. Compare forecasts with actual pickups only for matching target hours under the agreed completeness/late-event policy. Retrieval of progress/counts/evaluation and refresh behavior remain TBD. [Proposed demo criteria](PROJECT.md#proposed-demo-acceptance-criteria--pending-team-review) await team review.
+The future live replay view will use **Historical replay — live processing** and visualize replay progress, observed pickups, demand forecasts, and evaluation alongside the fare interaction. Compare forecasts with actual pickups only for matching target hours under the agreed completeness/late-event policy. Retrieval of progress/counts/evaluation and refresh behavior remain TBD. [Proposed demo criteria](PROJECT.md#proposed-demo-acceptance-criteria--pending-team-review) await team review.
 
 The separate **Model Management** page offers demand/fare selection, planned dates, training job status/results, active/candidate versions and authorized training/activation controls as defined in [Contracts](CONTRACTS.md#model-management-and-execution-boundaries). Retraining may be demonstrated separately. Any proposed reduced-data training demo must be clearly labelled and must not silently replace the full evaluation model; a simulated schedule must also be labelled separately from real-calendar cadence.
 
@@ -119,3 +143,7 @@ Approve consequential choices through [Decisions](DECISIONS.md), update contract
 ## Initial acquisition implementation - 2026-12-01
 
 The source acquisition layer now has a manifest-driven one-file CLI, streamed temporary downloads, Parquet metadata/hash validation, ignored receipts and verified reuse. Only the required source manifest is embedded in the pipeline image. This extends the initial environment scope; other processing/model/streaming/service components remain pending. See [Ingestion](INGESTION.md) for contracts and [Status](STATUS.md) for runtime evidence. Read-only Spark inspection does not implement cleaning or temporal feature semantics.
+
+## January validation implementation
+
+After verified acquisition, the versioned [pickup eligibility contract](VALIDATION.md) joins only a unique official zone lookup, then routes every source occurrence to accepted/quarantine while preserving original fields. Quality flags are separate from eligibility. Readback validates schema, reasons and original-field multisets; a batch-identified immutable publication contains both datasets and a compact report. No hourly features/models are created. See [Runbook](RUNBOOK.md#january-trip-validation-and-processing) and [Status](STATUS.md) for commands/evidence. Raw NTZ values remain unchanged; New York local time is proposed, requiring verification before broader processing.

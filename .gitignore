@@ -3,6 +3,8 @@
 .env.*
 !.env.example
 .venv/
+.venv-mlflow/
+.venv-ui/
 venv/
 
 # Python and tooling

@@ -1,0 +1,9 @@
+{
+  "manifest_version": 1,
+  "dataset": "nyc-tlc-yellow",
+  "intended_month": "2024-02",
+  "official_source_page": "https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page",
+  "source_verified_date": "2026-12-02",
+  "url": "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2024-02.parquet",
+  "destination": "data/raw/yellow/year=2024/month=02/yellow_tripdata_2024-02.parquet"
+}
