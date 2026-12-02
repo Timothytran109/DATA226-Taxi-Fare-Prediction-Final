@@ -1,0 +1,10 @@
+# Several jobs hash their own source and validation contracts into artifact
+# identities. Check these files out with the exact bytes used for the verified
+# batches, whatever the local core.autocrlf setting.
+*.py text eol=lf
+configs/**/*.json text eol=lf
+
+# These three were hashed with CRLF endings in the verified reports.
+src/taxi_intelligence/processing/batch.py text eol=crlf
+src/taxi_intelligence/models/fare_baseline.py text eol=crlf
+src/taxi_intelligence/models/fare_model.py text eol=crlf

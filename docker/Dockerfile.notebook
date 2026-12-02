@@ -1,0 +1,10 @@
+ARG PIPELINE_IMAGE=data-226-final-project-pipeline:latest
+FROM ${PIPELINE_IMAGE}
+USER root
+COPY requirements.notebook.lock /tmp/requirements.notebook.lock
+RUN python -m pip install --no-cache-dir --require-hashes -r /tmp/requirements.notebook.lock \
+    && python -m pip check
+ENV MPLBACKEND=Agg MPLCONFIGDIR=/tmp/matplotlib JUPYTER_RUNTIME_DIR=/tmp/jupyter
+USER 10001:10001
+WORKDIR /workspace
+CMD ["python", "/workspace/pipelines/execute_notebook.py"]

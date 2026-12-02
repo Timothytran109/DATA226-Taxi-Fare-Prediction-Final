@@ -1,0 +1,8 @@
+{
+  "manifest_version": 1,
+  "dataset": "nyc-tlc-taxi-zone-lookup",
+  "official_source_page": "https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page",
+  "url": "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv",
+  "destination": "data/reference/taxi_zones/taxi_zone_lookup.csv",
+  "source_verified_date": "2026-12-01"
+}

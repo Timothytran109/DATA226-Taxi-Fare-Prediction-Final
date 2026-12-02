@@ -1,0 +1,2 @@
+# Isolated local experiment import and MLflow UI; production locks are unchanged.
+mlflow==3.18.0

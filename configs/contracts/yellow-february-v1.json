@@ -1,0 +1,12 @@
+{
+  "contract_id": "yellow-february-trip-validation",
+  "version": 1,
+  "pickup_start": "2024-02-01",
+  "pickup_end": "2024-03-01",
+  "pickup_type": "timestamp_ntz",
+  "geographic_boroughs": ["Bronx", "Brooklyn", "EWR", "Manhattan", "Queens", "Staten Island"],
+  "non_geographic_boroughs": ["Unknown", "N/A"],
+  "non_geographic_zone_names": ["Unknown", "N/A", "Outside of NYC", "NA", "NV"],
+  "rejection_reasons": ["PICKUP_TIMESTAMP_MISSING", "PICKUP_OUTSIDE_MONTH", "PICKUP_ZONE_MISSING", "PICKUP_ZONE_UNMAPPED", "PICKUP_ZONE_NON_GEOGRAPHIC"],
+  "quality_flags": ["DISTANCE_ZERO", "DISTANCE_NEGATIVE", "DISTANCE_MISSING", "DISTANCE_NON_FINITE", "DROPOFF_MISSING", "DROPOFF_BEFORE_PICKUP"]
+}

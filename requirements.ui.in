@@ -1,0 +1,2 @@
+# Streamlit dashboard environment (Windows, Python 3.12), separate from the API.
+streamlit==1.68.0
