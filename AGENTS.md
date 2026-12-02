@@ -4,6 +4,8 @@ Start here for any coding assistant working in this repository. These instructio
 
 ## Read before work
 
+Start with [Teammate Start Here](docs/START_HERE.md) for current evidence and the [demo runbook](docs/RUNBOOK.md#teammate-demo-and-reproduction).
+
 1. [Project](docs/PROJECT.md): scope, ownership, requirements, success criteria.
 2. [AI playbook](docs/AI_PLAYBOOK.md): engineering and evidence standards.
 3. [Architecture](docs/ARCHITECTURE.md): accepted direction and open design choices.

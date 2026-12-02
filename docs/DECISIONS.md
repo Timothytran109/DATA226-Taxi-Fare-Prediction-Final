@@ -98,6 +98,39 @@ Use a unique identifier, title, actual recording date, status (`Proposed`, `Acce
 - Consequences: PyArrow 19.0.1 is a pinned metadata dependency. Only the required manifest is added to the Docker context/image. Hard-link publication requires filesystem support and is not a multi-file/power-loss transaction; orphan states fail closed rather than fabricate history. Old raw copy is never silently adopted, moved or deleted. Read-only Spark observations are separate from source-month selection and model/cleaning contracts. Actual runtime results are in the [implementation log](worklogs/one-month-ingestion-implementation.md).
 - Supersedes: earlier no-implementation/manifest-schema-TBD guidance for this one-file acquisition only; historical NOT IMPLEMENTED evidence remains dated. D-005/D-006 and existing source-authority decisions remain unchanged.
 
+## D-010 — January pickup eligibility and retained quarantine
+
+- Date: 2026-12-01.
+- Status: Accepted (explicit user authorization); contract documented before code.
+- Source/context: implement January validation/processing with non-null usable pickup, January bounds and recognized geographic pickup mapping; preserve every source occurrence and all other source values/nulls.
+- Decision: adopt [January contract v1](VALIDATION.md) and its machine-readable configuration. Quarantine any failing row with all applicable reasons; retain quality anomalies separately. Use the unique official TLC lookup with explicit Unknown/Outside-of-NYC non-geographic categories, including geographic EWR. Validate join cardinality, source-field multisets, schemas, eligibility and reason coverage on output readback. Publish accepted/quarantine plus report in a batch-identified output root; verify/reuse immutably rather than append/overwrite.
+- Rationale: make eligibility explicit, auditable and reversible without silently cleaning other data or inventing a trip key.
+- Consequences: zero and over-20-mile records can remain accepted. No speed/fare/duration/distance rejection thresholds. Raw data/receipt remain unchanged; timestamp_ntz preserved without conversion. New York local time is proposed and unverified. No prediction target, hourly features, models, Kafka or retraining implemented. Exact evidence and limitations belong in the [task worklog](worklogs/january-trip-validation.md).
+- Supersedes: January-specific eligibility, quarantine, quality-flag and output/reuse TBDs only. Other temporal/model/feature contracts and prior accepted streaming/retraining commitments remain unchanged.
+
+## D-011 — January hourly demand targets
+
+- Date: 2026-12-02.
+- Status: Accepted for the authorized January aggregation and handoff.
+- Decision: derive one row per geographic TLC pickup zone and source-clock hour of January 2024 from the pinned validation output. Preserve timestamp_ntz clock values. Count each accepted pickup occurrence in its hour, with zero under verified input coverage and a null target for known gaps. Record exact input and output lineage in a separate immutable publication.
+- Evidence and limits: the pinned publication validates the monthly input, which may omit real pickups. See the [January hourly target contract](CONTRACTS.md#january-hourly-demand-targets-v1) for the schema and issue-time boundary, and the [worklog](worklogs/january-demand-hourly.md) for runtime evidence.
+- Ownership: Tim supplies January targets to Kaushik. Kaushik owns demand features and evaluation. Broader coverage and streaming/scoring semantics remain open.
+
+## D-012 — January batch delay pilot
+
+- Date: 2026-12-02.
+- Status: Authorized for the January batch experiment.
+- Decision: use Jan 1–21 to freeze ten concentrated zones by covered pickup rank and Jan 25–31 as the shared issue and target window. Compare complete, spread and concentrated history at the same matched budget, requested at the floor of 10% of covered pickups in the preceding hour. Restore withheld occurrences at the following issue hour. Preserve targets, the weekly lag and source coverage.
+- Implementation: use seed 226 for deterministic sampling by pickup count capacities. Publish scoring inputs separately from evaluation targets and withheld-count diagnostics. See the [pilot contract](CONTRACTS.md#january-batch-delay-simulation-v1) and [worklog](worklogs/january-demand-delay-simulation.md).
+- Ownership: Tim publishes the batch scenarios. Kaushik owns model evaluation and the weekly fallback comparison. The pilot leaves actual arrival-time and streaming availability semantics open.
+
+## D-013 — Current handoff serving defaults and research boundaries
+
+- Date: 2026-12-02.
+- Status: Recorded implementation and verified results. Any production promotion requires a separate decision.
+- The local combined app uses the saved January weekly demand forecast and plain January route-median fare export. Replay uses the frozen January linear model in its isolated pilot. The February GBT and route-and-time fare rule remain offline; CatBoost stopped before test. The four MLflow runs were imported after training.
+- The [teammate index](START_HERE.md) links the paired results and owner evidence. March fare confirmation, a new export, and a reviewed change to requested-time handling are pending. D-006 remains accepted design.
+
 ## Proposals awaiting decisions
 
 No design proposals are accepted by this list. Use new records when concrete options and evidence are ready.

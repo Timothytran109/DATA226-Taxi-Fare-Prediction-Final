@@ -30,4 +30,10 @@ Compose binds each teammate's local `data/` to `/app/data` and `artifacts/` to `
 
 ## January acquisition follow-up - 2026-12-01
 
-A fresh canonical January 2024 file was acquired and verified through Docker; the original misplaced file remains unchanged. Their SHA-256 hashes match. This establishes byte equality, not original-copy provenance. See [implementation evidence](../docs/worklogs/one-month-ingestion-implementation.md) and [ingestion/receipt/recovery policy](../docs/INGESTION.md). The earlier migration plan remains historical; no old-copy move/deletion or adoption was performed. Other months and processing remain pending. Acquisition integrity does not imply every pickup timestamp lies in the filename's month.
+A fresh canonical January 2024 file was acquired and verified through Docker; the original misplaced file remains unchanged. Their SHA-256 hashes match. This establishes byte equality, not original-copy provenance. See [implementation evidence](../docs/worklogs/one-month-ingestion-implementation.md) and [ingestion/receipt/recovery policy](../docs/INGESTION.md). The earlier migration plan remains historical; no old-copy move/deletion or adoption was performed. At that task's time other months and processing were pending; January and February processing are now verified (below). Acquisition integrity does not imply every pickup timestamp lies in the filename's month.
+
+## January validation outputs
+
+The official zone CSV/receipt are stored under `data/reference/taxi_zones/`. Versioned accepted/quarantine Parquet and reports live under `data/processed/yellow/year=2024/month=01/v1/batch=<identity-prefix>/`. Select a specific batch through its report/identity; never combine all batch directories as one table, because deliberate code/contract changes can produce separate versions of the same source. No published batch is appended/overwritten. See [Validation](../docs/VALIDATION.md) and [Runbook](../docs/RUNBOOK.md#january-trip-validation-and-processing). All generated files remain ignored; raw trips/receipts are preserved.
+
+See [Start Here](../docs/START_HERE.md) for measured January and February sizes and the [verified bundle procedure](../docs/RUNBOOK.md#verified-artifact-bundle) for the ignored artifact lineage.

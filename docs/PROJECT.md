@@ -6,7 +6,7 @@ DATA 226 final project — Group 6 (group designation retained from the existing
 
 Build a reproducible system using NYC TLC Yellow Taxi trip records to study observed pickup activity and estimate trip fares. Two prediction tasks anchor the work: next-hour pickup counts by taxi zone and trip fare estimation. Observed pickups do not directly measure unmet demand or taxi supply.
 
-The system should connect source acquisition and validation, Spark batch cleaning, feature engineering, Spark MLlib training/evaluation, MLflow experiment/artifact tracking, held-out chronological replay through Kafka, Spark Structured Streaming aggregation and feature preparation, fixed-model demand inference, FastAPI, and Streamlit. Interactive fare prediction is a separate serving path. Docker environments, pipeline integration, and lightweight GitHub Actions checks are committed supporting deliverables. These are accepted goals, not implemented capabilities; see [Status](STATUS.md).
+The system should connect source acquisition and validation, Spark batch cleaning, feature engineering, Spark MLlib training/evaluation, MLflow experiment/artifact tracking, held-out chronological replay through Kafka, Spark Structured Streaming aggregation and feature preparation, fixed-model demand inference, FastAPI, and Streamlit. Interactive fare prediction is a separate serving path. Docker environments, pipeline integration, and lightweight GitHub Actions checks are committed supporting deliverables. The verified Jan–Feb research and current local demo are indexed in [Start Here](START_HERE.md). [Status](STATUS.md) distinguishes verified capabilities from the broader design.
 
 ## Scope and exclusions
 
@@ -35,7 +35,7 @@ Do not revert current scope to match the original proposal. Source availability/
 | Kafka/streaming | Page 1 abstract and technical approach describe Kafka/Spark Structured Streaming as optional | Committed held-out historical replay and streaming deliverables under [D-005](DECISIONS.md#d-005--committed-historical-replay-and-streaming), with D-006's lifecycle clarification. Batch-first is implementation order. |
 | Retraining/activation | Pages 1–2 mention MLflow experiments/model versions, but specify no recurring candidate/activation lifecycle | Every-three-month real-calendar retraining and manual requests, independent demand/fare versions, evaluation gates, manual activation with verified reload and rollback under [D-006](DECISIONS.md#d-006--scheduled-and-manual-candidate-retraining). Exact rules remain authoritative in the [lifecycle contract](CONTRACTS.md#retraining-and-model-lifecycle). This is a later addition, not an omission to fill from proposal assumptions. |
 | Dataset period | Page 1 suggests initially 2019–2025 with possible expansion | Final period remains unresolved under D-003; develop on a small subset first and validate coverage. The full retraining eligibility policy is not waived. |
-| Size | Page 1 describes exceeding 10 GB as a course requirement | Guidelines page 1 explicitly makes roughly 10 GB a guide rather than a hard rule. Measure and justify meaningfully large relevant data; no size has been verified. |
+| Size | Page 1 describes exceeding 10 GB as a course requirement | Guidelines page 1 explicitly makes roughly 10 GB a guide rather than a hard rule. Measured Jan–Feb input and projection boundaries are recorded in [Start Here](START_HERE.md#size-and-remaining-work). |
 | Feature availability/evaluation | Page 1 lists source fields/features including distance and refers to held-out evaluation across pages 1–2 | Lists do not approve inference inputs. Contracts require simulated-time availability, no post-trip inputs at pickup time for pickup forecasts, chronological evaluation and a protected final test/replay period. Fare target/inputs and detailed interfaces remain TBD. |
 
 ## Assignment requirements and deliverables
@@ -58,7 +58,7 @@ Do not revert current scope to match the original proposal. Source availability/
 
 The guidelines allow batch and/or streaming; this team's later accepted scope commits to both. A local demonstration is permitted and need not cover every component. They also ask teams to notify the instructor if project direction changes. Notification/acknowledgement status for later scope changes is unknown; track it without treating the proposal as overriding accepted scope or claiming instructor approval.
 
-No deadlines or measured dataset sizes have been established here. Originality still requires prior-work review; a proposal or source review alone does not establish it.
+Measured pilot sizes are recorded in [Start Here](START_HERE.md#size-and-remaining-work). Originality still requires prior-work review; a proposal or source review alone does not establish it.
 
 ## Ownership
 

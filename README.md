@@ -8,18 +8,22 @@ taxi zone and estimate trip fares.
 
 Team: Timothy Tran, Kaushik Hariharan, Tramy Nguyen
 
-## Project status
+## Teammate Start Here
 
-Initial pipeline container and synthetic smoke entry point are implemented.
-Runtime checks and their scope are recorded in [Status](docs/STATUS.md) and the
-[environment worklog](docs/worklogs/pipeline-environment.md). Manifest-driven January 2024 ingestion is now implemented; see the
-[ingestion runbook](docs/RUNBOOK.md#one-month-tlc-ingestion) and dated evidence
-before inferring acquisition success. Cleaning, model training, Kafka, CI and
-application services remain unimplemented.
+**[Start here](docs/START_HERE.md)** for the research question, verified results, owners, artifact lineage, and outstanding work. The [Runbook](docs/RUNBOOK.md#teammate-demo-and-reproduction) has the fresh-checkout setup, verified bundle instructions, one local demo sequence and a saved-results fallback.
 
-Features described below are planned unless marked implemented.
-See [Project Status](docs/STATUS.md) for verified capabilities,
-current blockers, and upcoming milestones.
+January and February acquisition, validation and zone-hour demand grids have verified outputs. The current demo pairs a combined FastAPI server with two Streamlit pages. It serves saved January weekly demand forecasts and January plain route-median fares. The separate Kafka/Spark replay is a live local run of one January example. February's boosted-tree demand correction and completed route-and-time fare comparison are offline evaluations. MLflow contains four imported January evaluation runs.
+
+The [January notebook](notebooks/01_ingestion_results.ipynb) records raw and accepted data quality and coverage.
+
+| Headline result (held-out, lower is better) | Baseline | Alternative |
+|---|---:|---:|
+| January demand, pickups per zone-hour, Jan 25–31 | weekly **2.980** (served) | linear model 3.485 |
+| February demand, Feb 22–29 | weekly 3.893 | GBT 3.434 (offline) |
+| January fare, USD per trip, Jan 25–31 | route median **2.989** (served) | linear model 6.085 |
+| February fare, USD per trip, Feb 22–29 | route median 3.057 | route-and-time median 2.908 (offline) |
+
+Under matched simulated delays, the January linear model's MAE rose by 0.052 when the same withheld volume was spread across zones and by 0.350 when concentrated in ten zones. All delays are simulated; TLC data has no arrival timestamps. Figures from different weeks are not comparable.
 
 ## Goals
 
@@ -36,29 +40,21 @@ current blockers, and upcoming milestones.
 Recorded pickups represent observed trip activity, not total unmet
 demand or available taxi supply.
 
-## Planned architecture
+## System
 
-1. Download source files and record their provenance.
-2. Validate and clean trips with Spark.
-3. Build demand and fare feature datasets.
-4. Train and evaluate Spark MLlib models.
-5. Record experiments and artifacts with MLflow.
-6. Replay held-out chronological historical trip events through Kafka.
-7. Aggregate replayed events with Spark Structured Streaming, update demand
-   features, and run inference with a fixed trained demand model.
-8. Expose demand outputs and separate interactive fare prediction through FastAPI.
-9. Display replay progress, forecasts, and evaluation results in Streamlit.
+Verified locally:
 
-The initial Docker pipeline environment is implemented; see [Runbook](docs/RUNBOOK.md#initial-pipeline-container).
-GitHub Actions is planned to run lightweight checks on pull requests.
+1. Download official TLC Parquet files and record receipts.
+2. Validate and route trips with Spark into accepted and quarantine datasets.
+3. Build zone-hour pickup grids, delay scenarios, baselines and Spark MLlib models.
+4. Serve saved January demand results and January route-median fares through one FastAPI app, shown in two Streamlit pages.
+5. Replay one January forecast through Kafka and Spark Structured Streaming, separately from the dashboard.
+6. Import the January evaluation reports into a local MLflow experiment.
 
-Kafka historical replay and Spark Structured Streaming are committed
-deliverables under [D-005](docs/DECISIONS.md#d-005--committed-historical-replay-and-streaming).
-Build the batch foundation first, then integrate streaming; this is implementation
-order. The source is historical replay. The dashboard label is
-**Historical replay — live processing**. Online model retraining is outside
-the replay path; new events invoke the fixed active demand model.
-None of these runtime capabilities is implemented yet.
+The target design, including broader replay, live dashboard retrieval and CI, is in
+[Architecture](docs/ARCHITECTURE.md). Kafka historical replay and Spark Structured Streaming are committed
+deliverables under [D-005](docs/DECISIONS.md#d-005--committed-historical-replay-and-streaming); the source is historical replay and the
+dashboard label for a future live view is **Historical replay — live processing**.
 
 ## Accepted retraining design
 
@@ -77,18 +73,15 @@ controls and unresolved mechanisms are authoritative in the
 
 ## Technology stack
 
-- Python and PySpark
-- Spark MLlib
-- Kafka and Spark Structured Streaming
-- MLflow
-- FastAPI
-- Streamlit
-- Docker Compose (initial pipeline container; future topology remains TBD)
-- GitHub Actions
+- Python 3.12, PySpark 3.5.6 and Spark MLlib in a Docker pipeline image
+- Kafka (Confluent 7.8.0) and Spark Structured Streaming for the isolated replay
+- FastAPI and Uvicorn, Streamlit, MLflow 3.18.0
+- Docker Compose; GitHub Actions is planned but not implemented
 
-Initial pipeline runtime and build dependencies are pinned in pyproject.toml and
-hash-checked lock files; [Runbook](docs/RUNBOOK.md#initial-pipeline-container)
-records compatibility references. Future service dependencies remain unresolved.
+Dependencies are pinned in `pyproject.toml` and hash-checked lock files: the
+pipeline (`requirements.lock`), API (`requirements.api.lock`), dashboard
+(`requirements.ui.lock`), MLflow (`requirements.mlflow.lock`), MLlib runs
+(`requirements.demand-model.lock`) and notebook (`requirements.notebook.lock`).
 
 ## Team ownership
 
@@ -105,25 +98,22 @@ component responsibilities and shared expectations.
 
 | Path | Purpose |
 |---|---|
-| src/taxi_intelligence/ | Installed package with synthetic smoke entry point; other packages remain placeholders |
-| pipelines/ | Placeholder for pipeline entry points |
-| configs/ | Placeholder for dataset and execution configuration |
-| tests/ | Placeholder fixture, unit, and integration directories |
-| docker/ | Pipeline Dockerfile; root compose.yaml defines the pipeline service |
+| src/taxi_intelligence/ | Ingestion, processing, features, models, replay, serving, dashboard and MLflow import |
+| pipelines/ | Notebook execution helper |
+| configs/ | Versioned source manifests and validation contracts |
+| tests/unit/ | Focused unit and fixture tests |
+| docker/ | Pipeline and notebook Dockerfiles and replay resolver; Compose files sit at the root |
 | docs/ | Shared project context and technical documentation |
-| [docs/worklogs/](docs/worklogs/README.md) | Task evidence and handoffs |
-| [notebooks/](notebooks/README.md) | Exploration conventions; no notebooks yet |
-| [data/](data/README.md) | Local data guidance; no source files yet |
-| [artifacts/](artifacts/README.md) | Generated artifact guidance; no models yet |
+| [docs/handoffs/](docs/START_HERE.md) | Dated component handoffs, indexed from Start Here |
+| [docs/worklogs/](docs/worklogs/README.md) | Task evidence |
+| [notebooks/](notebooks/README.md) | Executed ingestion results, tables/charts and exploration conventions |
+| [data/](data/README.md) | Local data guidance; contents are Git-ignored |
+| [artifacts/](artifacts/README.md) | Generated model and result guidance; contents are Git-ignored |
 | reports/ | Placeholders for report, figures, and presentation |
 
 ## Getting started
 
-The initial synthetic pipeline check has executable setup instructions. Product pipelines remain pending.
-
-Verified commands will be maintained in
-[RUNBOOK.md](docs/RUNBOOK.md).
-Do not assume planned commands already work.
+Follow the [Runbook](docs/RUNBOOK.md#teammate-demo-and-reproduction) from a checked-out team branch. It includes the separate API, UI and MLflow environments and exact January and February data commands. Obtain the checksum-verified bundle for the current pinned demo.
 
 ## Shared project context
 
@@ -166,10 +156,10 @@ they do not enforce checks or guarantee automatic reading by every tool.
 
 [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page)
 
-Selected source files, coverage, and checksums will be recorded
-in a dataset manifest whose format/location remain TBD in
-[Contracts](docs/CONTRACTS.md). Final period and measured data size are
-unresolved; develop on a small subset first. See the
+January and February 2024 Yellow Taxi files are acquired and verified: together
+100,310,925 bytes of Parquet and 158,338,390 bytes of uncompressed column chunks,
+well below the guideline's rough 10 GB. Broader coverage has not been acquired or
+measured; see [size and remaining work](docs/START_HERE.md#size-and-remaining-work). See the
 [verified assignment summary](docs/PROJECT.md#assignment-requirements-and-deliverables)
 and [original proposal versus current scope](docs/PROJECT.md#source-authority-and-proposal-differences).
 The original proposal is historical evidence; later accepted streaming and

@@ -31,3 +31,5 @@ Process termination can leave a stale lock/partials; a crash between data and re
 ## Read-only Spark observations
 
 `taxi-inspect` forces every source column to be decoded using non-null counts, reports actual rows and pickup min/max/null/out-of-month counts, and never drops/deduplicates/rewrites records. UTC session configuration makes display deterministic; timestamp-without-timezone is inferred where Parquet marks no UTC adjustment. Inspection compares raw calendar values: it does not claim source times are UTC or approve a DST policy. Observations remain separate from acquisition metadata/integrity acceptance.
+
+The February 2024 pilot uses the same acquisition receipt rules. See [Runbook](RUNBOOK.md#raw-data-reproduction) and the [February worklog](worklogs/february-ingestion-validation-pilot.md).
