@@ -4,7 +4,7 @@
 the trained Spark models. This logs one MLflow run per task (fare, demand) with
 the dataset facts as params, every MAE/RMSE as metrics, and the report and
 model folders as artifacts. It needs only MLflow, not Spark, so run it from
-the MLflow environment (``requirements.mlflow.lock``)::
+the MLflow environment (``requirements/mlflow.lock``)::
 
     PYTHONPATH=src .venv-mlflow/bin/python -m taxi_intelligence.experiments.fullspan_mlflow
 """

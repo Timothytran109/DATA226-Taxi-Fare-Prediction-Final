@@ -1,6 +1,6 @@
 # Task worklogs and handoffs
 
-Use one worklog per task. A worklog is the task's progress record and handoff; do not create a separate competing handoff system. Current component handoffs are indexed from [Teammate Start Here](../START_HERE.md). Preserve dated worklogs and link follow-up evidence.
+Use one worklog per task. A worklog is the task's progress record and handoff; do not create a separate competing handoff system. Current component handoffs are indexed from [Teammate Start Here](../START_HERE.md). Preserve dated worklogs and link follow-up evidence. Older logs name files by their pre-2026-12-03 paths (for example `requirements.lock`, `compose.replay.yaml`); the [old-to-new table](../REPO_MAP.md#moved-files-old-path--new-path) maps them to the current locations.
 
 ## Naming and lifecycle
 

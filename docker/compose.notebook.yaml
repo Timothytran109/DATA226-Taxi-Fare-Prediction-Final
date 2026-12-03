@@ -1,0 +1,25 @@
+# Optional tools never enter the production pipeline image.
+# Run from the repository root: docker compose -f docker/compose.notebook.yaml ...
+# `name:` keeps the project name the same as compose.yaml now that this file lives in docker/.
+name: data-226-final-project
+
+services:
+  notebook:
+    platform: linux/amd64
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.notebook
+      args:
+        PIPELINE_IMAGE: "${PIPELINE_IMAGE:-data-226-final-project-pipeline:latest}"
+    user: "${PIPELINE_UID:-10001}:${PIPELINE_GID:-10001}"
+    init: true
+    cpus: 2
+    mem_limit: 3g
+    environment:
+      SPARK_MASTER: "${SPARK_MASTER:-local[2]}"
+    volumes:
+      - ../data:/workspace/data:ro
+      - ../notebooks:/workspace/notebooks
+      - ../configs/source-manifests:/workspace/configs/source-manifests:ro
+      - ../pyproject.toml:/workspace/pyproject.toml:ro
+      - ../pipelines/execute_notebook.py:/workspace/pipelines/execute_notebook.py:ro

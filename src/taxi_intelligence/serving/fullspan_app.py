@@ -12,7 +12,7 @@ Serves what ``models/fullspan_train.py`` produced. Nothing is retrained here:
   request time from the exported linear-regression weights
   (``models/export_live_demand.py``), for any hour, with optional what-if inputs.
 
-Run from the repository root (API environment, ``requirements.api.lock``)::
+Run from the repository root (API environment, ``requirements/api.lock``)::
 
     PYTHONPATH=src .venv/bin/python -m taxi_intelligence.serving.fullspan_app
 """

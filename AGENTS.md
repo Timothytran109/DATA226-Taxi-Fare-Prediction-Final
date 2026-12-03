@@ -4,7 +4,7 @@ Start here for any coding assistant working in this repository. These instructio
 
 ## Read before work
 
-Start with [Teammate Start Here](docs/START_HERE.md) for current evidence and the [demo runbook](docs/RUNBOOK.md#teammate-demo-and-reproduction).
+Start with [Teammate Start Here](docs/START_HERE.md) for current evidence and the [demo runbook](docs/RUNBOOK.md#teammate-demo-and-reproduction). Use the [repository map](docs/REPO_MAP.md) to find files; it lists where the lock files and Compose files moved on 2026-12-03.
 
 1. [Project](docs/PROJECT.md): scope, ownership, requirements, success criteria.
 2. [AI playbook](docs/AI_PLAYBOOK.md): engineering and evidence standards.

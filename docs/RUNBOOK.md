@@ -7,12 +7,12 @@ These commands run the final models ([D-014](DECISIONS.md#d-014--final-scope-ful
 ### Environments
 
 ```bash
-python3.12 -m venv .venv         && .venv/bin/python         -m pip install --require-hashes -r requirements.api.lock
-python3.12 -m venv .venv-ui      && .venv-ui/bin/python      -m pip install --require-hashes -r requirements.ui.lock
-python3.12 -m venv .venv-mlflow  && .venv-mlflow/bin/python  -m pip install --require-hashes -r requirements.mlflow.lock
+python3.12 -m venv .venv         && .venv/bin/python         -m pip install --require-hashes -r requirements/api.lock
+python3.12 -m venv .venv-ui      && .venv-ui/bin/python      -m pip install --require-hashes -r requirements/ui.lock
+python3.12 -m venv .venv-mlflow  && .venv-mlflow/bin/python  -m pip install --require-hashes -r requirements/mlflow.lock
 ```
 
-`requirements.mlflow.lock` marks `pywin32` and `waitress` as Windows-only and adds `gunicorn` for macOS/Linux (PR #7), so the same file installs on all three. Verified on macOS and Linux on 2026-12-03.
+`requirements/mlflow.lock` marks `pywin32` and `waitress` as Windows-only and adds `gunicorn` for macOS/Linux (PR #7), so the same file installs on all three. Verified on macOS and Linux on 2026-12-03.
 
 ### Inputs and artifacts
 
@@ -114,7 +114,7 @@ git rev-parse HEAD
 
 **Flagged 2026-12-03:** `tim/data-profiling` was merged into `main` in PR #3, and `main` now holds all verified work. The command above records the original procedure and was not changed.
 
-`compose.yaml` fixes the Compose project name, so the pipeline image is `data-226-final-project-pipeline` in any directory. The notebook and replay Compose files use that image.
+`compose.yaml` fixes the Compose project name, so the pipeline image is `data-226-final-project-pipeline` in any directory. The notebook and replay Compose files (in `docker/`, run from the repository root with `-f docker/compose.<name>.yaml`) use that image. Lock files are in `requirements/`; see the [repository map](REPO_MAP.md#moved-files-old-path--new-path) for the old names.
 
 ### Install separate runtimes
 
@@ -124,9 +124,9 @@ Three hash-locked environments keep the API, dashboard and MLflow dependencies a
 python -m venv .venv
 python -m venv .venv-ui
 python -m venv .venv-mlflow
-.\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements.api.lock
-.\.venv-ui\Scripts\python.exe -m pip install --require-hashes -r requirements.ui.lock
-.\.venv-mlflow\Scripts\python.exe -m pip install --require-hashes -r requirements.mlflow.lock
+.\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements/api.lock
+.\.venv-ui\Scripts\python.exe -m pip install --require-hashes -r requirements/ui.lock
+.\.venv-mlflow\Scripts\python.exe -m pip install --require-hashes -r requirements/mlflow.lock
 docker compose config --quiet
 docker compose build pipeline
 docker compose run --rm -T pipeline taxi-smoke
@@ -139,7 +139,7 @@ The smoke check ends with `Pipeline smoke check passed`. The UI lock was compile
 The pipeline image has neither NumPy nor FastAPI, so the full suite installs both pinned sets into a disposable container:
 
 ```powershell
-$test = @('compose','run','--rm','-T','-v','./tests:/app/tests:ro','-v','./requirements.demand-model.lock:/app/requirements.demand-model.lock:ro','-v','./requirements.api.lock:/app/requirements.api.lock:ro','pipeline','sh','-c')
+$test = @('compose','run','--rm','-T','-v','./tests:/app/tests:ro','-v','./requirements/demand-model.lock:/app/requirements.demand-model.lock:ro','-v','./requirements/api.lock:/app/requirements.api.lock:ro','pipeline','sh','-c')
 docker @test "python -m pip install -q --no-cache-dir --user --require-hashes -r /app/requirements.demand-model.lock -r /app/requirements.api.lock && python -m unittest discover -s /app/tests/unit"
 ```
 
@@ -267,7 +267,7 @@ Expected results:
 4. [Isolated replay](worklogs/january-kafka-replay.md#commands): six events, one frozen-model forecast, 179 pickups restored at 20:00. Use the scoped reset only on your own replay. If replay is unavailable, show the saved comparison and the [recorded replay table](worklogs/january-kafka-replay.md#verification-evidence), labelled as saved evidence. The API and dashboards do not need a broker.
 5. MLflow: `$env:PYTHONPATH='src'; .\.venv-mlflow\Scripts\python.exe -m taxi_intelligence.experiments.mlflow_import` reports four runs; the [UI command](handoffs/mlflow.md#reproduction-commands) shows them. These are imports of saved January reports, not logging during training.
 
-The dashboard shows **saved** January results. The Kafka replay is a separate live run of one January example; the dashboard does not read its stream. Stop the processes you started with Ctrl+C, and `docker compose -f compose.replay.yaml stop --timeout 15 kafka` for your own broker.
+The dashboard shows **saved** January results. The Kafka replay is a separate live run of one January example; the dashboard does not read its stream. Stop the processes you started with Ctrl+C, and `docker compose -f docker/compose.replay.yaml stop --timeout 15 kafka` for your own broker.
 
 ## January batch delay simulation
 
@@ -311,8 +311,8 @@ docker compose run --rm -v "./tests:/app/tests:ro" pipeline python -m unittest d
 docker compose run --rm pipeline python -m taxi_intelligence.processing.zones
 docker compose run --rm pipeline python -m taxi_intelligence.processing.batch
 docker compose run --rm pipeline python -m taxi_intelligence.processing.batch
-docker compose -f compose.notebook.yaml build
-docker compose -f compose.notebook.yaml run --rm notebook
+docker compose -f docker/compose.notebook.yaml build
+docker compose -f docker/compose.notebook.yaml run --rm notebook
 ```
 
 Zone acquisition uses the official manifest and existing streamed-download/integrity helpers; ignored reference CSV/receipt live under `data/reference/taxi_zones/`. Source trips must already have a matching acquisition receipt. Processing performs no raw download/adoption. Read back every published batch and verify types, eligibility, overlapping reasons and bidirectional original-field multiset equality, including identical rows. The second batch invocation rechecks the existing identity/inventory/output data and returns `reused` without changing the original report or appending files. Notebook validation is readback only; it cannot automatically create missing outputs. Inspect the [task evidence](worklogs/january-trip-validation.md) for actual counts/results.
@@ -341,7 +341,7 @@ The two normal runs each create a fresh container, import the installed package,
 
 Runtime: Python **3.12.10**, Temurin JRE **17.0.15+6**, PySpark **3.5.6**, Py4J **0.10.9.7**. Python 3.12 matches existing Ruff tooling. Official [Spark compatibility](https://spark.apache.org/docs/3.5.6/) supports Python 3.8+ and Java 8/11/17; [PySpark installation](https://spark.apache.org/docs/3.5.6/api/python/getting_started/install.html) documents pip/local use. Release references: [Python](https://www.python.org/downloads/release/python-31210/), [Temurin](https://github.com/adoptium/temurin17-binaries/releases/tag/jdk-17.0.15%2B6). This is a fixed compatible baseline, not a newest-version claim; refresh deliberately with smoke checks before broad deployment.
 
-No package manager was established. Use pip with hash-checked `requirements.lock` for runtime closure and `build-requirements.lock` for pip/setuptools/wheel. Hashes were checked against PyPI metadata. The package installs non-editably without dependency re-resolution. Dockerfile pins official base image indexes by digest, verified against Registry manifests. Debian OS packages still resolve from mutable repositories; bit-for-bit image reproducibility is not claimed. To update dependencies, change pyproject and corresponding pins/hashes together, review the resolved closure, rebuild and rerun all checks.
+No package manager was established. Use pip with hash-checked `requirements/pipeline.lock` for runtime closure and `requirements/build.lock` for pip/setuptools/wheel. Hashes were checked against PyPI metadata. The package installs non-editably without dependency re-resolution. Dockerfile pins official base image indexes by digest, verified against Registry manifests. Debian OS packages still resolve from mutable repositories; bit-for-bit image reproducibility is not claimed. To update dependencies, change pyproject and corresponding pins/hashes together, review the resolved closure, rebuild and rerun all checks.
 
 Compose binds only `./data:/app/data` and `./artifacts:/app/artifacts`, with no repository/source mount hiding the package. Each teammate has local persistent storage, not a shared service. Runtime UID/GID defaults to 10001; CPU allocation is 2 and Spark defaults to `local[2]`. Smoke verifies writable dedicated `_smoke` directories in both mounts. Host bind permissions override image ownership. On native Linux, grant the selected non-root UID/GID access or set `PIPELINE_UID` and `PIPELINE_GID` to your host IDs for the shell. On Windows, check Docker drive sharing/access. Do not use privileged mode, Docker socket mounts or broad permission resets as workarounds.
 
