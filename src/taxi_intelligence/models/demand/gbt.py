@@ -17,6 +17,7 @@ from taxi_intelligence.features.demand import february_hourly as february
 from taxi_intelligence.ingestion.inspect import create_spark_session
 from taxi_intelligence.models.demand import model as shared
 from taxi_intelligence.processing.batch import sha
+from taxi_intelligence.experiments import mlflow_logging
 
 TRAIN = (hourly.START, datetime(2024, 2, 15))
 VALIDATION = (TRAIN[1], datetime(2024, 2, 22))
@@ -416,12 +417,15 @@ def main():
             "Each zone needs a covered warm-up history for its activity feature",
         )
         frozen, report = freeze(spark, features, activity, identity)
-        print(
-            json.dumps(
-                evaluate(spark, source, features, zone_ids, frozen, report, boundary),
-                indent=2,
-            )
+        comparison = evaluate(
+            spark, source, features, zone_ids, frozen, report, boundary
         )
+        mlflow_logging.log_training_run(
+            comparison,
+            run_name="february_demand_gbt",
+            model_name="demand-gbt",
+        )
+        print(json.dumps(comparison, indent=2))
     finally:
         spark.stop()
 

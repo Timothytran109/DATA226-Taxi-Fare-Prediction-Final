@@ -15,6 +15,7 @@ from taxi_intelligence.features import zone_hourly
 from taxi_intelligence.ingestion.acquire import publish_no_replace
 from taxi_intelligence.ingestion.inspect import create_spark_session
 from taxi_intelligence.processing.batch import sha
+from taxi_intelligence.experiments import mlflow_logging
 
 INPUT_BATCH = zone_hourly.OUTPUT_ROOT / "batch=9bc0ed5ba9b5a4ef22f127ad"
 INPUT_REPORT_SHA = "b11e974a97eeb3860b97b88ba699d0b6d89a85f049e865f4a3edb76f46273f00"
@@ -348,6 +349,12 @@ def main():
             for key, value in result["report"].items()
             if key not in {"inventory", "schema"}
         }
+        if not args.verify_only:
+            mlflow_logging.log_training_run(
+                result["report"],
+                run_name="weekly_demand_baseline",
+                model_name="demand-weekly-baseline",
+            )
         print(json.dumps(result, indent=2, allow_nan=False))
     except Exception:
         logging.exception("January weekly demand baseline failed")
