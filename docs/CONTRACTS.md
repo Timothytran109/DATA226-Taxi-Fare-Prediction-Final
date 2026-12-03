@@ -6,6 +6,8 @@ For every accepted contract record: identifier/version, status, producer, consum
 
 ## Agreement register
 
+**Scope update, 2026-12-03 ([D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models)).** The final project is the 14-month batch run (train 2023, validate January 2024, test February 2024), recorded in [Final results](FINAL_RESULTS.md). The source, cleaned-trip, demand and fare rows below still describe the January 2024 pilot contracts; the final run reads and cleans the 14 monthly files in `fullspan_train.py` and has no separately approved contract. The historical replay, streaming and candidate-lifecycle rows are **future work**, not project commitments.
+
 | Boundary | Agreed | Producer → consumers | Open before implementation |
 |---|---|---|---|
 | Source/manifest | Yellow Taxi January 2024 manifest/receipt v1; raw inputs unchanged; small subset first | Tim → processing and both task owners | Broader files/period, lookup version, dataset quality/coverage rules |
@@ -103,7 +105,9 @@ See the [runbook](RUNBOOK.md#january-batch-delay-simulation) for immutable publi
 
 ## Historical replay and streaming contracts
 
-**Agreed:** Kafka historical replay and Spark Structured Streaming are committed deliverables under [D-005](DECISIONS.md#d-005--committed-historical-replay-and-streaming). Replay events update features and invoke the fixed active demand model; they do not retrain it. Scheduled/manual candidate retraining is a separate lifecycle under [D-006](DECISIONS.md#d-006--scheduled-and-manual-candidate-retraining). Timothy and Kaushik jointly define the aggregation-to-scoring contract, with each responsible for their own component's correctness.
+**Status update (2026-12-03, [D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models)):** only the January 2024 Midtown Center pilot below was built. Replay for the final full-span models is future work, and the broader contracts here remain open.
+
+**Agreed (as originally accepted):** Kafka historical replay and Spark Structured Streaming were committed deliverables under [D-005](DECISIONS.md#d-005--committed-historical-replay-and-streaming). Replay events update features and invoke the fixed active demand model; they do not retrain it. Scheduled/manual candidate retraining is a separate lifecycle under [D-006](DECISIONS.md#d-006--scheduled-and-manual-candidate-retraining). Timothy and Kaushik jointly define the aggregation-to-scoring contract, with each responsible for their own component's correctness.
 
 The bounded [Midtown Center replay pilot](worklogs/january-kafka-replay.md#artifact-identities-and-event-layout) uses a dedicated topic with aggregate count deltas and simulated availability. The cutoff admits only available history from closed source hours. The checkpoint resumes for the next issue hour and restores the withheld count, with the forecast already published. These conventions apply to this pilot. The broader replay contract remains open.
 
@@ -166,7 +170,7 @@ Concrete artifact layouts, serialization/version choices and retrieval/storage m
 
 ## Retraining and model lifecycle
 
-**Status: accepted design, unimplemented**, under [D-006](DECISIONS.md#d-006--scheduled-and-manual-candidate-retraining). This section is authoritative for retraining behavior; field names, payload schemas, infrastructure and numerical thresholds are not finalized.
+**Status: future-work design, not implemented and not a project commitment.** [D-006](DECISIONS.md#d-006--scheduled-and-manual-candidate-retraining) accepted it on 2026-11-29; [D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models) dropped it from the project on 2026-12-03. If retraining work is resumed, this section is the starting design; field names, payload schemas, infrastructure and numerical thresholds are not finalized.
 
 ### Independent models and requests
 

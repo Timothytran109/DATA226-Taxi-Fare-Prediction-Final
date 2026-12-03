@@ -15,6 +15,7 @@ from pyspark.ml.regression import LinearRegression
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
+from taxi_intelligence.common.timestamps import ntz_literal
 from taxi_intelligence.ingestion.inspect import create_spark_session
 from taxi_intelligence.models import fare_baseline
 
@@ -70,8 +71,8 @@ def prepare_eligible_rows(
         | (F.abs(fare) == F.lit(float("inf")))
         | (fare <= 0)
     )
-    in_january = (pickup >= F.lit(fare_baseline.START).cast("timestamp_ntz")) & (
-        pickup < F.lit(fare_baseline.END).cast("timestamp_ntz")
+    in_january = (pickup >= ntz_literal(fare_baseline.START)) & (
+        pickup < ntz_literal(fare_baseline.END)
     )
     counts = (
         accepted.agg(

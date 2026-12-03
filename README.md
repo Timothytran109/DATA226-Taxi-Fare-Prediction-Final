@@ -55,7 +55,7 @@ Final pipeline, verified ([details](docs/FINAL_RESULTS.md)):
 4. Serve the chosen models through FastAPI (`serving/fullspan_app.py`) and a Streamlit dashboard (`dashboard/fullspan_app.py`).
 5. Log both training runs to MLflow.
 
-Earlier and prototype work: TLC download receipts and January/February validation, the January delay pilot, a Kafka + Spark Structured Streaming replay of one January forecast, and the January combined API. Replay for the final models, live dashboard retrieval and CI are future work under [D-014](docs/DECISIONS.md#d-014--final-scope-full-span-batch-models). [Architecture](docs/ARCHITECTURE.md) shows both.
+Earlier and prototype work: TLC download receipts and January/February validation, the January delay pilot, a Kafka + Spark Structured Streaming replay of one January forecast, and the January combined API. Replay for the final models, live dashboard retrieval are future work under [D-014](docs/DECISIONS.md#d-014--final-scope-full-span-batch-models). [Architecture](docs/ARCHITECTURE.md) shows both.
 
 ## Retraining (future work)
 
@@ -79,7 +79,7 @@ controls and unresolved mechanisms are authoritative in the
 - Python 3.12, PySpark 3.5.6 and Spark MLlib in a Docker pipeline image
 - Kafka (Confluent 7.8.0) and Spark Structured Streaming for the isolated replay
 - FastAPI and Uvicorn, Streamlit, MLflow 3.18.0
-- Docker Compose; GitHub Actions is planned but not implemented
+- Docker Compose; a GitHub Actions workflow runs the unit tests (`.github/workflows/tests.yml`; first run on GitHub not yet checked)
 
 Dependencies are pinned in `pyproject.toml` and hash-checked lock files: the
 pipeline (`requirements.lock`), API (`requirements.api.lock`), dashboard

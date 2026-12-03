@@ -1,0 +1,45 @@
+name: unit tests
+
+# Lightweight check: install the hash-locked dependencies and run the unit suite.
+# It mirrors the Docker image (Python 3.12, Java 17, repository mounted at /app).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --require-hashes -r build-requirements.lock
+          python -m pip install --require-hashes \
+            -r requirements.lock \
+            -r requirements.demand-model.lock \
+            -r requirements.api.lock
+
+      - name: Map the repository to /app (the layout the Docker image uses)
+        run: sudo ln -s "$GITHUB_WORKSPACE" /app
+
+      - name: Run unit tests
+        env:
+          PYTHONPATH: src
+          PYSPARK_PYTHON: python
+          PYSPARK_DRIVER_PYTHON: python
+        run: python -m unittest discover -s tests/unit -v
