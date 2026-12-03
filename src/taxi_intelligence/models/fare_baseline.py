@@ -12,6 +12,7 @@ from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 from pyspark.sql.types import IntegralType, NumericType, TimestampNTZType
 
+from taxi_intelligence.common.timestamps import ntz_literal
 from taxi_intelligence.ingestion.inspect import create_spark_session
 from taxi_intelligence.processing.batch import inventory
 from taxi_intelligence.processing.zones import read_lookup
@@ -118,9 +119,7 @@ def load_january_input(spark, data_root: Path):
 
 def split_condition(pickup_column, split_name: str):
     start, end = SPLITS[split_name]
-    return (pickup_column >= F.lit(start).cast("timestamp_ntz")) & (
-        pickup_column < F.lit(end).cast("timestamp_ntz")
-    )
+    return (pickup_column >= ntz_literal(start)) & (pickup_column < ntz_literal(end))
 
 
 def prepare_eligible_january_rows(
@@ -175,9 +174,7 @@ def prepare_eligible_january_rows(
         "_dropoff_geographic", dropoff_geographic
     ).withColumn("_invalid_fare", invalid_fare)
     pickup = F.col("pickup_time")
-    in_january = (pickup >= F.lit(START).cast("timestamp_ntz")) & (
-        pickup < F.lit(END).cast("timestamp_ntz")
-    )
+    in_january = (pickup >= ntz_literal(START)) & (pickup < ntz_literal(END))
     eligibility = (
         prepared.agg(
             F.count("*").alias("input_rows"),

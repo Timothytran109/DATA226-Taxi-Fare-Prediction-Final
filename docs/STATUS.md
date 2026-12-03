@@ -20,7 +20,8 @@
 - Run the full-span training once through Docker on a teammate machine, with a raised memory limit, and record the result.
 - Share the full-span artifacts with a checksummed bundle (none published yet).
 - Address the open issues in [Final results §13](FINAL_RESULTS.md#13-open-issues): timezone-dependent fare tests, `/app`-only test paths, and GBT behaviour in busy zones.
-- Future work, not commitments: replay of the full-span models through Kafka, scheduled/manual retraining, CI.
+- Future work, not commitments: replay of the full-span models through Kafka, scheduled/manual retraining.
+- Added after the results report: a unit-test workflow (`.github/workflows/tests.yml`; its first GitHub run is unchecked) and a timezone-safe timestamp helper that fixes the two UTC-only fare tests. See the [follow-up worklog](worklogs/ci-and-stale-docs.md).
 
 The sections below are earlier history. Their January/February 2024 results are not the final results.
 
@@ -43,7 +44,7 @@ The sections below are earlier history. Their January/February 2024 results are 
 | Combined FastAPI and two Streamlit pages | Verified locally on saved January artifacts | [API](handoffs/combined-api.md), [publication checks](worklogs/teammate-publication.md) |
 | Kafka and Structured Streaming replay | One isolated January case | [replay](worklogs/january-kafka-replay.md) |
 | MLflow | Four imported January runs; no logging during training | [import](handoffs/mlflow.md) |
-| CI, broader replay, live dashboard retrieval, retraining lifecycle | Not implemented | [Remaining work](#remaining-work---2026-12-02-superseded) |
+| Broader replay, live dashboard retrieval, retraining lifecycle | Not implemented (future work) | [Remaining work](#remaining-work---2026-12-02-superseded) |
 
 ## January batch delay simulation - 2026-12-02
 
