@@ -11,7 +11,7 @@ from the 2023 route medians, and the model scorecard.
 from __future__ import annotations
 
 import os
-from datetime import date
+from datetime import date, datetime
 
 import altair as alt
 import pandas as pd
@@ -29,9 +29,23 @@ LABELS = {
     "previous_hour": "Previous-hour baseline",
     "gbt": "Gradient-boosted trees",
 }
-# Actual = solid dark line; served model = strong orange; baseline = muted grey.
+LIVE_INPUTS = {
+    "lag_1h": "Pickups in the previous hour",
+    "lag_24h": "Pickups at this hour yesterday",
+    "lag_168h": "Pickups at this hour last week",
+}
+CONTRIBUTION_LABELS = {
+    "lag_1h": "Previous hour",
+    "lag_24h": "Same hour yesterday",
+    "lag_168h": "Same hour last week",
+    "zone_hour_mean": "Zone's typical level (2023)",
+    "hour_of_day": "Hour-of-day effect",
+    "day_of_week": "Day-of-week effect",
+    "intercept": "Baseline (intercept)",
+}
+# Readable on both light and dark themes: actual = solid blue, served model = orange, baseline = grey.
 SERIES_COLORS = {
-    LABELS["actual"]: "#1f2937",
+    LABELS["actual"]: "#3b82f6",
     LABELS["linear_regression"]: "#e8590c",
     LABELS["weekly_baseline"]: "#9ca3af",
 }
@@ -78,7 +92,7 @@ route, regression = fare["test"]["route_median_pred"]["mae"], fare["test"]["line
 col4.metric("Fare error, Feb 2024", f"${route:.2f}", f"{route - regression:+.2f} vs linear regression", delta_color="inverse")
 
 names = {z["zone_id"]: f"{z['zone']} ({z['borough']})" for z in zone_list}
-demand_tab, fare_tab, score_tab = st.tabs(["Demand forecast", "Fare estimate", "Model scorecard"])
+demand_tab, live_tab, fare_tab, score_tab = st.tabs(["Demand forecast", "Live prediction", "Fare estimate", "Model scorecard"])
 
 with demand_tab:
     left, right = st.columns([1, 3])
@@ -114,7 +128,12 @@ with demand_tab:
             alt.Chart(frame)
             .mark_line(point=True)
             .encode(
-                x=alt.X("hour:Q", title="Hour of day", scale=alt.Scale(domain=[0, 23], nice=False)),
+                x=alt.X(
+                    "hour:Q",
+                    title="Hour of day",
+                    scale=alt.Scale(domain=[0, 23], nice=False),
+                    axis=alt.Axis(format="d", tickMinStep=1),
+                ),
                 y=alt.Y("pickups:Q", title="Pickups in the hour"),
                 color=alt.Color(
                     "series:N",
@@ -123,6 +142,7 @@ with demand_tab:
                     scale=alt.Scale(domain=list(SERIES_COLORS), range=list(SERIES_COLORS.values())),
                 ),
                 strokeDash=alt.condition(alt.datum.series == LABELS["actual"], alt.value([1, 0]), alt.value([5, 3])),
+                strokeWidth=alt.condition(alt.datum.series == LABELS["actual"], alt.value(3), alt.value(2)),
                 tooltip=["hour", "series", alt.Tooltip("pickups:Q", format=".0f")],
             )
             .properties(height=360, title=f"{names[zone_id]} — {day:%A, %B %-d, %Y}")
@@ -136,6 +156,89 @@ with demand_tab:
             ]
         )
         st.dataframe(day_mae, hide_index=True, width="stretch")
+
+with live_tab:
+    st.caption(
+        "The API computes this forecast **now**, on every change, from the trained Spark linear regression's weights. "
+        "Pick any hour, including tonight. Recorded pickups fill the inputs for Jan-Feb 2024; edit them to ask what-if."
+    )
+    left, right = st.columns([1, 2])
+    with left:
+        live_all = st.toggle("Show all 263 zones", value=False, key="live_all")
+        live_options = sorted(names) if live_all else [z for z in FOCUS_ZONES if z in names]
+        live_zone = st.selectbox("Taxi zone", live_options, format_func=lambda z: names[z], key="live_zone")
+        live_day = st.date_input("Day (any date)", value=date(2024, 2, 14), min_value=date(2023, 1, 1), max_value=date(2030, 12, 31), key="live_day")
+        live_hour = st.slider("Hour to forecast", 0, 23, 18, key="live_hour")
+    target = datetime.combine(live_day, datetime.min.time()).replace(hour=live_hour)
+    recorded = requests.get(f"{API}/fullspan/demand/live", params={"zone_id": live_zone, "target_hour": target.isoformat()}, timeout=10)
+    if recorded.ok:
+        defaults = {name: recorded.json()["inputs"][name]["value"] for name in LIVE_INPUTS}
+        note = "Recorded pickups for this hour (edit to test what-if)."
+    else:
+        typical = get("/fullspan/demand/profile", zone_id=live_zone)["typical_pickups_by_hour_2023"]
+        defaults = {"lag_1h": typical[(live_hour - 1) % 24], "lag_24h": typical[live_hour], "lag_168h": typical[live_hour]}
+        recorded = None
+        note = "No recorded pickups for this time, so inputs start at the zone's typical 2023 level. Enter recent counts."
+    with left:
+        st.caption(note)
+        values = {
+            name: st.number_input(label, min_value=0.0, value=float(round(defaults[name])), step=1.0, format="%.0f", key=f"{name}-{live_zone}-{live_day}-{live_hour}")
+            for name, label in LIVE_INPUTS.items()
+        }
+        st.button("Recompute now", key="live_recompute")
+    overrides = {
+        name: value
+        for name, value in values.items()
+        if recorded is None or round(defaults[name]) != value
+    }
+    response = requests.get(
+        f"{API}/fullspan/demand/live",
+        params={"zone_id": live_zone, "target_hour": target.isoformat(), **overrides},
+        timeout=10,
+    )
+    with right:
+        if not response.ok:
+            st.error(f"Could not compute a live forecast: {response.text}")
+        else:
+            live = response.json()
+            computed = datetime.fromisoformat(live["computed_at"]).astimezone()
+            st.metric(f"Live forecast: pickups in {names[live_zone]}, {live['day_of_week']} {target:%b %-d, %Y} {live_hour:02d}:00", f"{live['prediction']:.0f}")
+            st.caption(f"Computed by the API at {computed:%-I:%M:%S %p} in {live['compute_ms']:.2f} ms - {live['model']}, trained on {live['trained_on']}.")
+            check = live["batch_check"]
+            if check:
+                a, b = st.columns(2)
+                a.metric("Spark batch prediction (same hour)", f"{check['spark_batch_prediction']:.2f}", f"difference {check['difference']:+.6f}", delta_color="off", delta_arrow="off")
+                b.metric("Actual pickups", f"{check['actual_pickups']:.0f}")
+            contributions = pd.DataFrame(
+                [{"Part of the forecast": CONTRIBUTION_LABELS[name], "Pickups": value} for name, value in live["contributions"].items()]
+            )
+            bars = (
+                alt.Chart(contributions)
+                .mark_bar()
+                .encode(
+                    x=alt.X("Pickups:Q", title="Pickups added to the forecast"),
+                    y=alt.Y(
+                        "Part of the forecast:N",
+                        sort=list(CONTRIBUTION_LABELS.values()),
+                        title=None,
+                        axis=alt.Axis(labelLimit=260),
+                    ),
+                    color=alt.condition(alt.datum.Pickups >= 0, alt.value("#3b82f6"), alt.value("#e8590c")),
+                    tooltip=["Part of the forecast", alt.Tooltip("Pickups:Q", format=".1f")],
+                )
+                .properties(height=260, title="How the model built this number")
+            )
+            st.altair_chart(bars, width="stretch")
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {"Input": CONTRIBUTION_LABELS[name], "Value": f"{item['value']:.1f}", "Source": item["source"]}
+                        for name, item in live["inputs"].items()
+                    ]
+                ),
+                hide_index=True,
+                width="stretch",
+            )
 
 with fare_tab:
     ids = sorted(names)

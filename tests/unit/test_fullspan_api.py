@@ -50,6 +50,17 @@ def _write_artifacts(root: Path) -> tuple[Path, Path]:
     table = pa.table({**rows, "target_hour": pa.array(rows["target_hour"], pa.timestamp("us"))})
     pq.write_table(table, artifacts / "demand" / "predictions" / "part-0.parquet")
 
+    # Live model: prediction = 1 + 0.5 * lag_1h; every recorded hour has 10 pickups.
+    live = {
+        "model": "test", "trained_on": "2023",
+        "intercept": 1.0,
+        "numeric_weights": {"lag_1h": 0.5, "lag_24h": 0.0, "lag_168h": 0.0, "zone_hour_mean": 0.0},
+        "hour_of_day_weights": [0.0] * 23, "day_of_week_weights": [0.0] * 6,
+        "zone_hour_mean": {"1": [3.0] * 24, "2": [4.0] * 24},
+        "history": {"first_hour": "2024-01-24T00:00:00", "hours": 194, "counts": {"1": [10] * 194, "2": [10] * 194}},
+    }
+    (artifacts / "demand" / "live-model.json").write_text(json.dumps(live))
+
     lookup = root / "taxi_zone_lookup.csv"
     lookup.write_text("LocationID,Borough,Zone,service_zone\n1,EWR,Newark Airport,EWR\n2,Queens,Jamaica Bay,Boro Zone\n")
     return artifacts, lookup
@@ -100,6 +111,26 @@ class FullspanApiTest(unittest.TestCase):
         unseen = self.client.post("/fullspan/fare/estimate", json={"pickup_zone_id": 2, "dropoff_zone_id": 1}).json()
         self.assertEqual((unseen["estimated_fare_usd"], unseen["used_overall_median"]), (13.5, True))
         self.assertEqual(self.client.post("/fullspan/fare/estimate", json={"pickup_zone_id": 999, "dropoff_zone_id": 1}).status_code, 422)
+
+    def test_live_prediction_uses_recorded_inputs_and_checks_spark(self):
+        body = self.client.get("/fullspan/demand/live", params={"zone_id": 1, "target_hour": "2024-02-01T00:00:00"}).json()
+        self.assertEqual(body["prediction"], 6.0)
+        self.assertEqual(body["day_of_week"], "Thursday")
+        self.assertEqual({v["source"] for k, v in body["inputs"].items() if k != "zone_hour_mean"}, {"recorded"})
+        self.assertEqual(body["batch_check"], {"spark_batch_prediction": 14.0, "difference": -8.0, "actual_pickups": 12.0})
+
+    def test_live_what_if_override_is_recomputed(self):
+        body = self.client.get("/fullspan/demand/live", params={"zone_id": 1, "target_hour": "2024-02-01T00:00:00", "lag_1h": 20}).json()
+        self.assertEqual(body["prediction"], 11.0)
+        self.assertEqual(body["inputs"]["lag_1h"]["source"], "user")
+        self.assertIsNone(body["batch_check"])
+
+    def test_live_future_hour_needs_all_inputs(self):
+        future = {"zone_id": 2, "target_hour": "2026-12-03T19:00:00"}
+        self.assertEqual(self.client.get("/fullspan/demand/live", params=future).status_code, 422)
+        body = self.client.get("/fullspan/demand/live", params={**future, "lag_1h": 8, "lag_24h": 1, "lag_168h": 1}).json()
+        self.assertEqual(body["prediction"], 5.0)
+        self.assertEqual(self.client.get("/fullspan/demand/profile", params={"zone_id": 2}).json()["typical_pickups_by_hour_2023"][0], 4.0)
 
 
 if __name__ == "__main__":
