@@ -186,14 +186,7 @@ The documented Docker command in the [Runbook](RUNBOOK.md#run-the-tests) was not
 
 ## 12. Reproduce
 
-**Train.** Recorded run: `python -m taxi_intelligence.models.fullspan_train` with `SPARK_DRIVER_MEMORY=3g` and `--data-root` pointing at a folder containing `tlc/yellow/yellow_tripdata_YYYY-MM.parquet` (the 14 files) and `reference/taxi_zones/taxi_zone_lookup.csv`, with `configs/` one level above. Add `--reuse-clean` to skip re-cleaning. The Docker form below is **proposed and not yet run end to end**. The compose service is capped at `mem_limit: 3g`, and an earlier version of this job was killed at about 5.3 GB resident memory, so raise the limit first.
-
-```bash
-docker compose run --rm -T -v ./src:/app/task-src:ro -e PYTHONPATH=/app/task-src -e SPARK_DRIVER_MEMORY=2g pipeline sh -c \
-  "printf '%s\n' 'numpy==2.5.5 --hash=sha256:704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507 --hash=sha256:a0750f2156d53446caca85663d0b65d67214e1664b9050454a731ea1418d176a' > /tmp/np.txt \
-   && python -m pip install -q --no-cache-dir --user --require-hashes -r /tmp/np.txt \
-   && python -m taxi_intelligence.models.fullspan_train"
-```
+**Train.** The original run took 380.4 seconds outside Docker. A clean Docker rerun from the same 14 locally staged raw files and zone lookup took 458.6 seconds. All dataset and split counts matched exactly. Across the 24 validation/test MAE and RMSE values, the largest absolute difference was `3.55e-15`. The run used a 7 GiB container cap, a 3 GiB Spark driver heap and `local[2]`. [Commands](RUNBOOK.md#rebuild-from-raw-in-docker), [verification evidence](worklogs/submission-readiness-audit.md#full-span-reproducibility-follow-up)
 
 Then export the live-prediction weights with `python -m taxi_intelligence.models.export_live_demand` (same environment). It reads the cleaned trips and refuses to write if any saved prediction differs from Spark by more than 10⁻⁶. The recorded run reported a maximum difference of 2.27 × 10⁻¹³ over 378,720 rows.
 
@@ -224,11 +217,11 @@ On Windows, use `.venv\Scripts\python.exe` and `.venv-ui\Scripts\python.exe`.
 | `demand/predictions/` (Jan–Feb 2024, 378,720 rows) | 4,032,023 |
 | `demand/live-model.json` (from `export_live_demand.py`) | 1,060,414 |
 
-Cleaned trips (`<data-root>/fullspan/clean_trips/`, partitioned by `source_month`) are 390,466,634 bytes. They exist only in the cloud workspace where the run executed. No checksummed bundle of the full-span artifacts has been published to the team.
+The original cleaned trips (`<data-root>/fullspan/clean_trips/`, partitioned by `source_month`) totaled 390,466,634 bytes. The clean Docker rerun regenerated all 14 partitions in a separate local directory.
 
 ## 13. Open issues
 
-1. **Training environment.** The recorded run executed outside Docker in Claude's cloud workspace. The Docker reproduction (§12) has not been run, and the compose memory cap may be too small.
+1. **Training environment.** The staged raw snapshot reproduced on Docker with the separate 7 GiB container settings in the [Runbook](RUNBOOK.md#rebuild-from-raw-in-docker). A second-machine rerun and a fresh download of all source files were outside this check.
 2. **"Trained on 2023" for demand starts 2023-01-08.** The first week only supplies `lag_168h` history (§2).
 3. **Serving choice made with test results visible.** Validation alone agrees, so the reported test figures stand (§5).
 4. **GBT is weak in high-volume zones** because of the default `maxBins` 32 (§6). Possible future work: a higher `maxBins`, log-scaled counts, or separate handling of busy zones.

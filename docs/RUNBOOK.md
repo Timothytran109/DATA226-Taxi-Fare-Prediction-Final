@@ -17,25 +17,53 @@ python3.12 -m venv .venv-mlflow  && .venv-mlflow/bin/python  -m pip install --re
 ### Inputs and artifacts
 
 - Raw: `data/tlc/yellow/yellow_tripdata_YYYY-MM.parquet` for 2023-01 through 2024-02 (14 files) and `data/reference/taxi_zones/taxi_zone_lookup.csv`; zone contract `configs/contracts/yellow-january-v1.json`.
-- Output: `artifacts/fullspan-2023/`, 93 files totalling 6,212,215 bytes, with `report.json` SHA-256 `6bce3d51024ae1fd6cc991e0e47d644b9851a4cf10778f8b9a6f1860e31c859c`. All Git-ignored.
-- **Bundle: pending.** No checksummed bundle of the full-span artifacts has been published. The [verified artifact bundle](#verified-artifact-bundle) below contains only the earlier January/February 2024 artifacts. Until a new bundle exists, copy `artifacts/fullspan-2023/` directly and compare the file count, total bytes and `report.json` hash above.
+- The original `artifacts/fullspan-2023/` contains 93 files totalling 6,212,215 bytes. Its `report.json` SHA-256 is `6bce3d51024ae1fd6cc991e0e47d644b9851a4cf10778f8b9a6f1860e31c859c`.
+- The clean Docker rerun produced `artifacts/fullspan-2023-verified-demo.zip` locally. The Git-ignored ZIP contains the regenerated models and predictions, `demand/live-model.json`, zone lookup, raw-input hashes, and a `SHA256SUMS` file for the archive contents. Share it with its sibling `.sha256` file. The [older verified bundle](#verified-artifact-bundle) contains the January/February 2024 pilot artifacts.
 
-### Train (recorded runtime 380.4 s)
-
-The recorded run used `python -m taxi_intelligence.models.fullspan_train` with `SPARK_DRIVER_MEMORY=3g`, Spark `local[2]`, outside Docker ([Final results §12](FINAL_RESULTS.md#12-reproduce)). Add `--reuse-clean` to skip re-cleaning when `data/fullspan/clean_trips/` already matches the 14 months. The Docker form is **proposed, not yet verified end to end**. Raise the `pipeline` service's `mem_limit` (3 GB) first, because an earlier version of the job was killed at about 5.3 GB resident memory. The two NumPy hashes cover x86-64 and ARM64 Linux wheels:
+To verify the demo archive on macOS, place both archive files at the root of a clean checkout and run these commands before starting the API and dashboard:
 
 ```bash
-docker compose run --rm -T -v ./src:/app/task-src:ro -e PYTHONPATH=/app/task-src -e SPARK_DRIVER_MEMORY=2g pipeline sh -c \
-  "printf '%s\n' 'numpy==2.5.5 --hash=sha256:704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507 --hash=sha256:a0750f2156d53446caca85663d0b65d67214e1664b9050454a731ea1418d176a' > /tmp/np.txt \
-   && python -m pip install -q --no-cache-dir --user --require-hashes -r /tmp/np.txt \
-   && python -m taxi_intelligence.models.fullspan_train"
+shasum -a 256 -c fullspan-2023-verified-demo.zip.sha256
+unzip -n fullspan-2023-verified-demo.zip
+shasum -a 256 -c SHA256SUMS
 ```
 
-Then, in the same environment, export the live-prediction weights. The job refuses to write if any saved prediction differs by more than 10⁻⁶:
+### Rebuild from raw in Docker
+
+Use the 14 raw files and zone lookup listed above. The committed [TLC source manifests](../configs/source-manifests/) name the monthly URLs. The acquisition CLI writes them under `data/raw/yellow/year=YYYY/month=MM/`. Stage the Parquet files under `data/tlc/yellow/` for full-span training. The original Linux run took 380.4 seconds. [Final results §12](FINAL_RESULTS.md#12-reproduce)
+
+The following commands use a clean snapshot of the committed code and write artifacts to a separate directory. Use a Docker VM with enough RAM for a 7 GiB container. The container runs as the image's built-in Linux user. The commands grant that user access to the staged inputs and output directories. Build the image with `docker compose build pipeline` if it is unavailable locally.
 
 ```bash
-python -m taxi_intelligence.models.export_live_demand
+set -eu
+repro_dir=$(mktemp -d "$PWD/artifacts/.fullspan-repro.XXXXXX")
+git archive HEAD | tar -x -C "$repro_dir"
+mkdir -p "$repro_dir/data/tlc" "$repro_dir/data/reference" "$repro_dir/artifacts/fullspan-2023"
+cp -R data/tlc/yellow "$repro_dir/data/tlc/"
+cp -R data/reference/taxi_zones "$repro_dir/data/reference/"
+chmod -R a+rX "$repro_dir/data/tlc" "$repro_dir/data/reference"
+chmod a+rwx "$repro_dir/data" "$repro_dir/artifacts/fullspan-2023"
+printf '%s\n' 'numpy==2.5.5 --hash=sha256:704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507 --hash=sha256:a0750f2156d53446caca85663d0b65d67214e1664b9050454a731ea1418d176a' \
+  > "$repro_dir/requirements.fullspan-repro.lock"
+
+docker run --rm --cpus 2 --memory 7g --shm-size 256m \
+  --env TZ=UTC --env SPARK_DRIVER_MEMORY=3g \
+  --env PYTHONPATH=/app/task-src:/tmp/fullspan-deps \
+  --mount "type=bind,source=$repro_dir/src,target=/app/task-src,readonly" \
+  --mount "type=bind,source=$repro_dir/configs,target=/app/configs,readonly" \
+  --mount "type=bind,source=$repro_dir/data,target=/app/data" \
+  --mount "type=bind,source=$repro_dir/artifacts,target=/app/artifacts" \
+  --mount "type=bind,source=$repro_dir/requirements.fullspan-repro.lock,target=/app/requirements.fullspan-repro.lock,readonly" \
+  data-226-final-project-pipeline sh -eu -c '
+    python -m pip install --no-cache-dir --require-hashes --target /tmp/fullspan-deps -r /app/requirements.fullspan-repro.lock
+    python -m taxi_intelligence.models.fullspan_train
+    python -m taxi_intelligence.models.export_live_demand
+  '
 ```
+
+Compare the regenerated report in `$repro_dir/artifacts/fullspan-2023/` with the recorded counts, chronological splits and MAE/RMSE in [Final results](FINAL_RESULTS.md). The exporter verifies 378,720 saved demand predictions within 10⁻⁶ before writing `demand/live-model.json`. When comparing reports from separate runs, use their metrics and counts. Each report records its own creation time and runtime.
+
+To exercise the rebuilt demo, point `TAXI_FULLSPAN_ARTIFACTS` at `$repro_dir/artifacts/fullspan-2023` and `TAXI_ZONE_LOOKUP_PATH` at `$repro_dir/data/reference/taxi_zones/taxi_zone_lookup.csv` when launching the API below. For a separate MLflow store, run the MLflow logging command with `--artifacts "$repro_dir/artifacts/fullspan-2023"` and `MLFLOW_TRACKING_URI="sqlite:///$repro_dir/mlflow.db"` from inside the isolated directory, using the absolute path to the MLflow virtual environment.
 
 ### Log to MLflow (no retraining)
 

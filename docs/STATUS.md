@@ -2,7 +2,7 @@
 
 ## Full-span training run and final scope - 2026-12-03
 
-**PASS.** The final models were trained on the 14-month dataset (2023-01 to 2024-02), using all of 2023 for training, January 2024 for validation and February 2024 for test. [Final results](FINAL_RESULTS.md) is the authoritative record of the dataset, metrics, leakage checks, tests and open issues; scope is recorded in [D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models). The run executed outside Docker in a cloud workspace, and the Docker reproduction is still pending ([§12](FINAL_RESULTS.md#12-reproduce)).
+**PASS.** The final models were trained on the 14-month dataset (2023-01 to 2024-02), using all of 2023 for training, January 2024 for validation and February 2024 for test. A clean Docker rerun from the staged raw inputs reproduced the counts and metrics. [Final results](FINAL_RESULTS.md) records evaluation and checks. [D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models) records scope.
 
 | Area | State | Evidence |
 |---|---|---|
@@ -17,8 +17,8 @@
 
 ### Remaining work (final scope)
 
-- Run the full-span training once through Docker on a teammate machine, with a raised memory limit, and record the result.
-- Share the full-span artifacts with a checksummed bundle (none published yet).
+- Repeat the verified full-span Docker procedure on a teammate machine if independent reproduction is needed. [Runbook](RUNBOOK.md#rebuild-from-raw-in-docker)
+- Share the verified local full-span demo ZIP and its SHA-256 file with teammates. [Runbook](RUNBOOK.md#inputs-and-artifacts)
 - Address the open issues in [Final results §13](FINAL_RESULTS.md#13-open-issues): timezone-dependent fare tests, `/app`-only test paths, and GBT behaviour in busy zones.
 - Future work, not commitments: replay of the full-span models through Kafka, scheduled/manual retraining.
 - Added after the results report: a unit-test workflow (`.github/workflows/tests.yml`; its first GitHub run is unchecked) and a timezone-safe timestamp helper that fixes the two UTC-only fare tests. See the [follow-up worklog](worklogs/ci-and-stale-docs.md).
