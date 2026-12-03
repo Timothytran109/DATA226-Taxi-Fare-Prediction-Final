@@ -55,7 +55,133 @@ Final pipeline, verified ([details](docs/FINAL_RESULTS.md)):
 4. Serve the chosen models through FastAPI (`serving/fullspan_app.py`) and a Streamlit dashboard (`dashboard/fullspan_app.py`).
 5. Log both training runs to MLflow.
 
-Earlier and prototype work: TLC download receipts and January/February validation, the January delay pilot, a Kafka + Spark Structured Streaming replay of one January forecast, and the January combined API. Replay for the final models, live dashboard retrieval are future work under [D-014](docs/DECISIONS.md#d-014--final-scope-full-span-batch-models). [Architecture](docs/ARCHITECTURE.md) shows both.
+Earlier and prototype work: TLC download receipts and January/February validation, the January delay pilot, a Kafka + Spark Structured Streaming replay of one January forecast, and the January combined API. Replay for the final models and live dashboard retrieval are future work under [D-014](docs/DECISIONS.md#d-014--final-scope-full-span-batch-models). [Architecture](docs/ARCHITECTURE.md) shows both.
+
+## How it works
+
+Seven diagrams, from the big picture to the details. They use [Mermaid](https://mermaid.js.org/), which GitHub renders directly; to edit one, paste its code into [mermaid.live](https://mermaid.live). Figures are from [Final results](docs/FINAL_RESULTS.md).
+
+### 1. The whole project
+
+Raw taxi trips go in one end; a dashboard that predicts demand and fares comes out the other.
+
+```mermaid
+flowchart TD
+    TLC["NYC TLC Yellow Taxi trips<br/>14 monthly Parquet files, Jan 2023 to Feb 2024"] --> CLEAN["Spark cleaning<br/>every trip kept, invalid ones quarantined with a reason"]
+    CLEAN --> FEAT["Features<br/>zone-hour pickup grid with lags, trip-level fare data"]
+    FEAT --> DEMAND["Demand models<br/>next-hour pickups per zone, trained on 2023"]
+    FEAT --> FARE["Fare models<br/>trip fare estimate, trained on 2023"]
+    DEMAND --> EVAL["Evaluate on later months<br/>validate Jan 2024, test Feb 2024"]
+    FARE --> EVAL
+    EVAL --> ART["Saved models and report.json"]
+    ART --> MLF["MLflow<br/>2 logged runs"]
+    ART --> API["FastAPI service"]
+    API --> UI["Streamlit dashboard<br/>4 tabs"]
+
+    classDef data fill:#e8f1f2,stroke:#0f6b7a,color:#10343b
+    classDef model fill:#fdf1dc,stroke:#c78a1f,color:#4a3205
+    classDef serve fill:#0f6b7a,stroke:#0b4f5a,color:#ffffff
+    class TLC,CLEAN,FEAT data
+    class DEMAND,FARE,EVAL,ART,MLF model
+    class API,UI serve
+```
+
+### 2. Train, validate, test: always forward in time
+
+Models learn from 2023 only, then are judged on later months they never saw, so the results are not flattered by looking ahead.
+
+```mermaid
+gantt
+    title Chronological split with no overlap
+    dateFormat YYYY-MM-DD
+    axisFormat %b %Y
+    section Data
+    Train on all of 2023 :done, train, 2023-01-01, 2024-01-01
+    Validate on Jan 2024 :active, val, 2024-01-01, 2024-02-01
+    Test on Feb 2024, never seen :crit, test, 2024-02-01, 2024-03-01
+```
+
+### 3. What cleaning does to the data
+
+Spark keeps every trip. A trip that fails an eligibility rule is set aside with its reason instead of being deleted. Only two of the four rules occurred in this data: a pickup zone that isn't a real geographic zone (such as "Unknown" or "Outside of NYC") and a pickup date outside its own month. The other two rules, a missing pickup time and a missing pickup zone, never fired.
+
+```mermaid
+flowchart TD
+    RAW["44,282,376 raw trips"] --> RULES{"Pickup eligibility rules<br/>applied in Spark"}
+    RULES -->|"pass"| ACC["43,871,310 accepted<br/>(99.07%)"]
+    RULES -->|"fail, reason recorded"| Q["411,066 quarantined<br/>(0.93%)"]
+    Q --> R1["410,303 pickup zone<br/>not geographic"]
+    Q --> R2["763 pickup<br/>outside its month"]
+
+    classDef ok fill:#e6f4ea,stroke:#2e7d32,color:#10321a
+    classDef bad fill:#fdecea,stroke:#c62828,color:#4a0f0f
+    class ACC ok
+    class Q,R1,R2 bad
+```
+
+### 4. The two prediction tasks
+
+**Demand** predicts how many pickups a zone gets in the next hour. The simple baselines copy the count from last week or from the previous hour. **Fare** predicts what a trip costs from where it starts and ends. Lower error is better; the served model is highlighted.
+
+```mermaid
+flowchart LR
+    DF["Inputs<br/>pickups 1h, 24h and 168h earlier,<br/>zone-hour mean, hour, weekday"] --> W["Weekly baseline<br/>test MAE 3.680"]
+    DF --> P["Previous-hour baseline<br/>test MAE 4.494"]
+    DF --> L["Linear regression, served<br/>test MAE 3.499"]
+    DF --> G["Gradient-boosted trees<br/>test MAE 3.768"]
+
+    classDef served fill:#0f6b7a,stroke:#0b4f5a,color:#ffffff
+    class L served
+```
+
+```mermaid
+flowchart LR
+    FF["Inputs<br/>pickup zone, drop-off zone,<br/>calendar fields for the regression"] --> RM["Route median from 2023, served<br/>test MAE 2.952 USD"]
+    FF --> LR["Linear regression<br/>test MAE 6.333 USD"]
+
+    classDef served fill:#0f6b7a,stroke:#0b4f5a,color:#ffffff
+    class RM served
+```
+
+The simple route-median rule is the best fare model: it is a lookup of the typical 2023 fare for each pickup and drop-off pair, not a trained model.
+
+### 5. What happens in the demo
+
+The dashboard never trains anything. It asks the API, and the API reads the saved results and models.
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant S as Streamlit dashboard
+    participant A as FastAPI service
+    participant F as Saved model artifacts
+    U->>S: Pick a zone and a day in Feb 2024
+    S->>A: GET /fullspan/demand/day
+    A->>F: Read held-out predictions
+    A-->>S: Actual vs predicted vs baselines
+    U->>S: Pick pickup and drop-off zones
+    S->>A: POST /fullspan/fare/estimate
+    A->>F: Look up the 2023 route median
+    A-->>S: Estimated fare
+    U->>S: Change recent counts in Live prediction
+    S->>A: GET /fullspan/demand/live
+    A-->>S: Linear model recomputed from exported weights
+```
+
+### 6. Prototype and future work: streaming replay
+
+A separate Kafka + Spark Structured Streaming prototype replays one January 2024 forecast. It uses the earlier January models, is not connected to the dashboard, and is not part of the final results. Replaying the final models is future work ([D-014](docs/DECISIONS.md#d-014--final-scope-full-span-batch-models)).
+
+```mermaid
+flowchart LR
+    EV["Held-out trip events"] -.-> K["Kafka topic"]
+    K -.-> SS["Spark Structured<br/>Streaming aggregation"]
+    SS -.-> SC["Frozen demand<br/>model scoring"]
+    SC -.-> FV["Forecast vs actual"]
+
+    classDef proto fill:#f3eefb,stroke:#7e57c2,color:#2d1b4e,stroke-dasharray: 5 5
+    class EV,K,SS,SC,FV proto
+```
 
 ## Retraining (future work)
 
