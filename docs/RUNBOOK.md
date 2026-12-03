@@ -1,6 +1,75 @@
 # Runbook
 
+## Full-span models (final)
+
+These commands run the final models ([D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models)); results and checks are in [Final results](FINAL_RESULTS.md). They use macOS/Linux shell syntax; on Windows, replace `.venv/bin/python` with `.venv\Scripts\python.exe` and set `$env:PYTHONPATH = 'src'`. Run everything from the repository root on `main`.
+
+### Environments
+
+```bash
+python3.12 -m venv .venv         && .venv/bin/python         -m pip install --require-hashes -r requirements.api.lock
+python3.12 -m venv .venv-ui      && .venv-ui/bin/python      -m pip install --require-hashes -r requirements.ui.lock
+python3.12 -m venv .venv-mlflow  && .venv-mlflow/bin/python  -m pip install --require-hashes -r requirements.mlflow.lock
+```
+
+`requirements.mlflow.lock` marks `pywin32` and `waitress` as Windows-only and adds `gunicorn` for macOS/Linux (PR #7), so the same file installs on all three. Verified on macOS and Linux on 2026-12-03.
+
+### Inputs and artifacts
+
+- Raw: `data/tlc/yellow/yellow_tripdata_YYYY-MM.parquet` for 2023-01 through 2024-02 (14 files) and `data/reference/taxi_zones/taxi_zone_lookup.csv`; zone contract `configs/contracts/yellow-january-v1.json`.
+- Output: `artifacts/fullspan-2023/`, 93 files totalling 6,212,215 bytes, with `report.json` SHA-256 `6bce3d51024ae1fd6cc991e0e47d644b9851a4cf10778f8b9a6f1860e31c859c`. All Git-ignored.
+- **Bundle: pending.** No checksummed bundle of the full-span artifacts has been published. The [verified artifact bundle](#verified-artifact-bundle) below contains only the earlier January/February 2024 artifacts. Until a new bundle exists, copy `artifacts/fullspan-2023/` directly and compare the file count, total bytes and `report.json` hash above.
+
+### Train (recorded runtime 380.4 s)
+
+The recorded run used `python -m taxi_intelligence.models.fullspan_train` with `SPARK_DRIVER_MEMORY=3g`, Spark `local[2]`, outside Docker ([Final results §12](FINAL_RESULTS.md#12-reproduce)). Add `--reuse-clean` to skip re-cleaning when `data/fullspan/clean_trips/` already matches the 14 months. The Docker form is **proposed, not yet verified end to end**. Raise the `pipeline` service's `mem_limit` (3 GB) first, because an earlier version of the job was killed at about 5.3 GB resident memory. The two NumPy hashes cover x86-64 and ARM64 Linux wheels:
+
+```bash
+docker compose run --rm -T -v ./src:/app/task-src:ro -e PYTHONPATH=/app/task-src -e SPARK_DRIVER_MEMORY=2g pipeline sh -c \
+  "printf '%s\n' 'numpy==2.5.5 --hash=sha256:704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507 --hash=sha256:a0750f2156d53446caca85663d0b65d67214e1664b9050454a731ea1418d176a' > /tmp/np.txt \
+   && python -m pip install -q --no-cache-dir --user --require-hashes -r /tmp/np.txt \
+   && python -m taxi_intelligence.models.fullspan_train"
+```
+
+Then, in the same environment, export the live-prediction weights. The job refuses to write if any saved prediction differs by more than 10⁻⁶:
+
+```bash
+python -m taxi_intelligence.models.export_live_demand
+```
+
+### Log to MLflow (no retraining)
+
+```bash
+PYTHONPATH=src .venv-mlflow/bin/python -m taxi_intelligence.experiments.fullspan_mlflow
+.venv-mlflow/bin/mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5001
+```
+
+This creates the two runs in experiment `DATA 226 full-span training (2023 -> 2024)` ([§9](FINAL_RESULTS.md#9-mlflow)). Port 5001 avoids macOS AirPlay Receiver on 5000.
+
+### Start the API and dashboard
+
+Start the API first, in its own terminal:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m taxi_intelligence.serving.fullspan_app
+```
+
+Then the dashboard, in a second terminal:
+
+```bash
+TAXI_FULLSPAN_API_BASE_URL=http://127.0.0.1:8010 PYTHONPATH=src .venv-ui/bin/python \
+  -m streamlit run src/taxi_intelligence/dashboard/fullspan_app.py --server.port 8503 --server.address 127.0.0.1
+```
+
+Open `http://127.0.0.1:8503` for the dashboard and `http://127.0.0.1:8010/docs` for the API. Optional environment variables: `TAXI_FULLSPAN_ARTIFACTS` (default `artifacts/fullspan-2023`) and `TAXI_ZONE_LOOKUP_PATH` (default `data/reference/taxi_zones/taxi_zone_lookup.csv`). **Restart the API after pulling code changes.** A dashboard newer than the API shows `404 Not Found` for routes the old API process lacks. If `demand/live-model.json` is missing, `/fullspan/demand/live` returns `503` and the Live prediction tab cannot compute.
+
+### Tests
+
+`python -m unittest discover -s tests/unit` ran 84 tests, OK, in an environment built from the repo locks ([§10](FINAL_RESULTS.md#10-tests)). Outside Docker, set `TZ=UTC` and provide `/app/configs`, or 7 tests error for environment reasons (2 timezone, 5 path). The documented Docker command is in [Run the tests](#run-the-tests).
+
 ## Teammate demo and reproduction
+
+*Earlier January/February 2024 demo, kept as history. For the final models, use [Full-span models (final)](#full-span-models-final).*
 
 Start at [Teammate Start Here](START_HERE.md) for results and ownership. Run these commands in Windows PowerShell with Git, 64-bit Python 3.12, and Docker Desktop running Linux containers with access to the clone's drive. Network access is needed for PyPI, Docker, TLC, and replay's Maven dependencies. What was verified from a fresh clone, and what was not, is recorded in the [publication worklog](worklogs/teammate-publication.md#takeover-review-and-fresh-clone-checks).
 
@@ -14,6 +83,8 @@ Set-Location C:\src\DATA-226-Final-Project
 git switch tim/data-profiling
 git rev-parse HEAD
 ```
+
+**Flagged 2026-12-03:** `tim/data-profiling` was merged into `main` in PR #3, and `main` now holds all verified work. The command above records the original procedure and was not changed.
 
 `compose.yaml` fixes the Compose project name, so the pipeline image is `data-226-final-project-pipeline` in any directory. The notebook and replay Compose files use that image.
 
@@ -297,7 +368,9 @@ Document Spark cleaning and normalization, input/output reconciliation, join che
 
 Document chronological split configuration, fitted preprocessing boundaries, baseline/model execution, metrics and units, MLflow run references, and artifact retrieval. Cover both tasks. Verify a small model/preprocessing reload before handoff; do not invent run IDs or results.
 
-## Scheduled/manual retraining and model management — pending implementation
+## Scheduled/manual retraining and model management — future work (dropped by D-014)
+
+Dropped from the final scope by [D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models). The procedure below is kept for future work only.
 
 Accepted design is authoritative in the [lifecycle contract](CONTRACTS.md#retraining-and-model-lifecycle) and recorded in [D-006](DECISIONS.md#d-006--scheduled-and-manual-candidate-retraining). No worker, scheduler, management UI, training command, activation command or authorization mechanism is implemented or selected here.
 
@@ -319,7 +392,9 @@ Document fixed demand model/runtime loading, prediction storage/retrieval, accep
 
 Use the [replay worklog](worklogs/january-kafka-replay.md#commands) for the tested start, run, and reset procedure for the isolated one-case Compose project. It uses the pinned January scenario and frozen model. The job advances the simulated clock from 19:00 to 20:00, verifies restoration, and leaves one forecast and its evaluation report under the ignored replay directory. The procedures below cover the broader replay design.
 
-## Kafka historical replay and streaming — pending committed procedures
+## Kafka historical replay and streaming — future work for the final models
+
+Under [D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models), replay was not run on the final models. The January prototype above is the verified extent. The list below applies if the work is resumed.
 
 Build batch ingestion/cleaning and evaluated models first, then integrate streaming. This is implementation order, not reduced scope; see [D-005](DECISIONS.md#d-005--committed-historical-replay-and-streaming). Tim owns replay/Kafka/Docker and streaming ingestion/aggregation; Kaushik owns demand features/scoring consistency; they jointly define the [aggregation-to-scoring contract](CONTRACTS.md#historical-replay-and-streaming-contracts).
 

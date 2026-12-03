@@ -12,11 +12,18 @@ Team: Timothy Tran, Kaushik Hariharan, Tramy Nguyen
 
 **[Start here](docs/START_HERE.md)** for the research question, verified results, owners, artifact lineage, and outstanding work. The [Runbook](docs/RUNBOOK.md#teammate-demo-and-reproduction) has the fresh-checkout setup, verified bundle instructions, one local demo sequence and a saved-results fallback.
 
-January and February acquisition, validation and zone-hour demand grids have verified outputs. The current demo pairs a combined FastAPI server with two Streamlit pages. It serves saved January weekly demand forecasts and January plain route-median fares. The separate Kafka/Spark replay is a live local run of one January example. February's boosted-tree demand correction and completed route-and-time fare comparison are offline evaluations. MLflow contains four imported January evaluation runs.
+**Final results: [docs/FINAL_RESULTS.md](docs/FINAL_RESULTS.md).** The final models are trained with Spark on **14 months of NYC TLC Yellow Taxi data (2023-01 to 2024-02)**: 44,282,376 raw trips and 43,871,310 accepted. That is 6.37 GB decoded in memory, 1.19 GB as uncompressed Parquet column chunks and 0.74 GB on disk. Training uses all of 2023, validation January 2024 and test February 2024 (data the models never saw). Scope: [D-014](docs/DECISIONS.md#d-014--final-scope-full-span-batch-models).
 
-The [January notebook](notebooks/01_ingestion_results.ipynb) records raw and accepted data quality and coverage.
+| Final result (test = February 2024, MAE, lower is better) | Baseline | Model |
+|---|---:|---:|
+| Demand, pickups per zone-hour (183,048 zone-hours) | weekly 3.680; previous-hour 4.494 | **linear regression 3.499 (served)**; GBT 3.768 |
+| Fare, USD per trip (2,937,684 trips) | — | **2023 route median 2.952 (served)**; linear regression 6.333 |
 
-| Headline result (held-out, lower is better) | Baseline | Alternative |
+Validation (January 2024) picks the same winners. The demo is the full-span FastAPI app and Streamlit dashboard: Demand forecast, Live prediction, Fare estimate, Model scorecard. See the [run-sheet](docs/DEMO_RUNSHEET.md).
+
+*Earlier history (January/February 2024 windows, not the final results).* January and February acquisition, validation and zone-hour demand grids have verified outputs. The earlier demo paired a combined FastAPI server with two Streamlit pages serving saved January weekly demand forecasts and January plain route-median fares. The separate Kafka/Spark replay is a live local run of one January example. February's boosted-tree demand correction and completed route-and-time fare comparison are offline evaluations. MLflow also contains four imported January evaluation runs. The [January notebook](notebooks/01_ingestion_results.ipynb) records raw and accepted data quality and coverage.
+
+| Earlier headline result (held-out, lower is better) | Baseline | Alternative |
 |---|---:|---:|
 | January demand, pickups per zone-hour, Jan 25–31 | weekly **2.980** (served) | linear model 3.485 |
 | February demand, Feb 22–29 | weekly 3.893 | GBT 3.434 (offline) |
@@ -27,36 +34,32 @@ Under matched simulated delays, the January linear model's MAE rose by 0.052 whe
 
 ## Goals
 
-- Process a meaningfully large public dataset using Apache Spark.
-- Forecast next-hour pickup counts by taxi zone.
-- Estimate trip fares using explicitly defined inputs.
-- Compare models against simple baselines on chronological splits.
-- Replay held-out historical events through Kafka and Spark Structured Streaming.
-- Update demand features and score a fixed trained model as events become available.
-- Expose predictions through FastAPI.
-- Present results through Streamlit.
-- Support reproducible processing, training, and execution.
+- Process a meaningfully large public dataset using Apache Spark: 14 months, 44.3 million trips (done).
+- Forecast next-hour pickup counts by taxi zone (done).
+- Estimate trip fares using explicitly defined inputs (done).
+- Compare models against simple baselines on chronological splits: train 2023, validate January 2024, test February 2024 (done).
+- Expose predictions through FastAPI and present them through Streamlit, including live recomputation of the demand forecast (done).
+- Support reproducible processing, training and execution: MLflow, Docker and hash-pinned locks (done; the Docker run of the 14-month training is pending, see [open issues](docs/FINAL_RESULTS.md#13-open-issues)).
+- Replay held-out events through Kafka and Spark Structured Streaming and score a fixed model as events arrive: a January 2024 prototype works; replay for the final models is future work.
 
 Recorded pickups represent observed trip activity, not total unmet
 demand or available taxi supply.
 
 ## System
 
-Verified locally:
+Final pipeline, verified ([details](docs/FINAL_RESULTS.md)):
 
-1. Download official TLC Parquet files and record receipts.
-2. Validate and route trips with Spark into accepted and quarantine datasets.
-3. Build zone-hour pickup grids, delay scenarios, baselines and Spark MLlib models.
-4. Serve saved January demand results and January route-median fares through one FastAPI app, shown in two Streamlit pages.
-5. Replay one January forecast through Kafka and Spark Structured Streaming, separately from the dashboard.
-6. Import the January evaluation reports into a local MLflow experiment.
+1. Read the 14 official TLC monthly Parquet files (2023-01 to 2024-02).
+2. Clean them with Spark into accepted and quarantined trips, with a reason for every quarantined row.
+3. Build the zone-hour pickup grid and features, then train and evaluate demand (baselines, linear regression, GBT) and fare (route median, linear regression) models with Spark MLlib on 2023. Validate on January 2024 and test on February 2024.
+4. Serve the chosen models through FastAPI (`serving/fullspan_app.py`) and a Streamlit dashboard (`dashboard/fullspan_app.py`).
+5. Log both training runs to MLflow.
 
-The target design, including broader replay, live dashboard retrieval and CI, is in
-[Architecture](docs/ARCHITECTURE.md). Kafka historical replay and Spark Structured Streaming are committed
-deliverables under [D-005](docs/DECISIONS.md#d-005--committed-historical-replay-and-streaming); the source is historical replay and the
-dashboard label for a future live view is **Historical replay — live processing**.
+Earlier and prototype work: TLC download receipts and January/February validation, the January delay pilot, a Kafka + Spark Structured Streaming replay of one January forecast, and the January combined API. Replay for the final models, live dashboard retrieval and CI are future work under [D-014](docs/DECISIONS.md#d-014--final-scope-full-span-batch-models). [Architecture](docs/ARCHITECTURE.md) shows both.
 
-## Accepted retraining design
+## Retraining (future work)
+
+Scheduled and manual retraining, 12-month rolling windows, Model Management and candidate activation were **dropped from the final scope** by [D-014](docs/DECISIONS.md#d-014--final-scope-full-span-batch-models) and are future work. The earlier design is kept below as history.
 
 Demand and fare versions/activation are independent. Every three months,
 or through **Train candidate**, the same background pipeline trains a candidate
@@ -66,8 +69,8 @@ page will show dates, job status and comparisons; authorized operators may
 use **Activate candidate** only after agreed checks pass. Activation must
 reload running consumers, retain prediction version attribution and support rollback.
 
-These are accepted plans under [D-006](docs/DECISIONS.md#d-006--scheduled-and-manual-candidate-retraining),
-not working capabilities. Coverage, tuning/test separation, job records,
+These were accepted plans under [D-006](docs/DECISIONS.md#d-006--scheduled-and-manual-candidate-retraining), now superseded,
+and were never working capabilities. Coverage, tuning/test separation, job records,
 controls and unresolved mechanisms are authoritative in the
 [retraining contract](docs/CONTRACTS.md#retraining-and-model-lifecycle).
 
@@ -113,7 +116,7 @@ component responsibilities and shared expectations.
 
 ## Getting started
 
-Follow the [Runbook](docs/RUNBOOK.md#teammate-demo-and-reproduction) from a checked-out team branch. It includes the separate API, UI and MLflow environments and exact January and February data commands. Obtain the checksum-verified bundle for the current pinned demo.
+For the final models, follow [Runbook: full-span models](docs/RUNBOOK.md#full-span-models-final). The earlier January demo and its checksum-verified bundle are in the [Runbook](docs/RUNBOOK.md#teammate-demo-and-reproduction), together with the separate API, UI and MLflow environments.
 
 ## Shared project context
 
@@ -156,11 +159,12 @@ they do not enforce checks or guarantee automatic reading by every tool.
 
 [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page)
 
-January and February 2024 Yellow Taxi files are acquired and verified: together
-100,310,925 bytes of Parquet and 158,338,390 bytes of uncompressed column chunks,
-well below the guideline's rough 10 GB. Broader coverage has not been acquired or
-measured; see [size and remaining work](docs/START_HERE.md#size-and-remaining-work). See the
+The final dataset is the 14 monthly Yellow Taxi files from 2023-01 to 2024-02: 736,054,543 bytes of Parquet,
+1,192,909,039 bytes of uncompressed column chunks, and 6,371,884,792 bytes decoded in memory. Measures and
+per-month counts are in [Final results §1](docs/FINAL_RESULTS.md#1-dataset). The earlier January and February
+2024 record (100,310,925 bytes of Parquet; 158,338,390 bytes of uncompressed column chunks) is in
+[size and remaining work](docs/START_HERE.md#size-and-remaining-work). See the
 [verified assignment summary](docs/PROJECT.md#assignment-requirements-and-deliverables)
 and [original proposal versus current scope](docs/PROJECT.md#source-authority-and-proposal-differences).
-The original proposal is historical evidence; later accepted streaming and
-retraining decisions remain current scope authority.
+The original proposal is historical evidence; [D-014](docs/DECISIONS.md#d-014--final-scope-full-span-batch-models)
+is the current scope authority.

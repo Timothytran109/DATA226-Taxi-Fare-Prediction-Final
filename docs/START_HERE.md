@@ -1,16 +1,43 @@
 # DATA 226 teammate start here
 
-**Use the [local demo and fresh-checkout runbook](RUNBOOK.md#teammate-demo-and-reproduction).** This page is the index for teammates and future agents. The dated handoffs and worklogs carry full-precision metrics and command logs. Verified work is on branch `tim/data-profiling`, not `main`.
+**Final results: [Final results](FINAL_RESULTS.md)** (14-month run, authoritative). Scope: [D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models). Demo: [run-sheet](DEMO_RUNSHEET.md); setup and commands: [Runbook](RUNBOOK.md#full-span-models-final). This page is the index for teammates and future agents. All verified work, earlier and final, is on `main`; the January/February work was merged from `tim/data-profiling` in PR #3.
 
 ## Research question
 
 How well can reproducible, forecast-time estimates of recorded Yellow Taxi pickups and pre-trip metered fares improve on simple chronological baselines? For demand, compare equal-volume spread and concentrated simulated delays to test whether the location of missing recent history changes the forecast error. Observed pickups measure recorded activity. TLC provides no arrival timestamps, so the delay experiment varies availability synthetically.
 
+## Final results — 14-month run (2026-12-03)
+
+Models train on all of 2023, validate on January 2024 and test on February 2024. The dataset is 14 months (2023-01 to 2024-02) of NYC TLC Yellow Taxi trips. Headline test results are below; every figure, definition and check is in [Final results](FINAL_RESULTS.md).
+
+| Item | Value (test = February 2024) | Detail |
+|---|---|---|
+| Dataset | 44,282,376 raw trips; 43,871,310 accepted; 6.37 GB decoded in memory (1.19 GB as Parquet column chunks, 0.74 GB on disk) | [§1](FINAL_RESULTS.md#1-dataset) |
+| Demand MAE (pickups per zone-hour) | Linear regression **3.499** (served); weekly 3.680; GBT 3.768; previous-hour 4.494 | [§4](FINAL_RESULTS.md#4-demand-results) |
+| Fare MAE (USD per trip) | Route median **2.952** (served); linear regression 6.333 | [§3](FINAL_RESULTS.md#3-fare-results) |
+| Leakage | No training row on or after 2024-01-01; train-only profile, medians and encoders; backward-only lags | [§8](FINAL_RESULTS.md#8-leakage-check) |
+
 ## What teammates can show
 
-One combined FastAPI app serves saved January weekly demand forecasts with actuals and simulated comparisons, and January plain route-median fares. Fare uses pickup and drop-off geography. Requested time is accepted and currently has no effect. The two Streamlit pages call this API. The isolated Midtown Center Kafka/Spark replay scores a frozen January model in a separate process. The dashboard does not consume its stream. The February GBT and route-and-time fare rule are offline experiments.
+The **final demo** is the full-span FastAPI app (`serving/fullspan_app.py`, port 8010) and its Streamlit dashboard (`dashboard/fullspan_app.py`, port 8503), with tabs Demand forecast, Live prediction, Fare estimate and Model scorecard. See the [run-sheet](DEMO_RUNSHEET.md).
+
+*Earlier history (January/February 2024):* one combined FastAPI app serves saved January weekly demand forecasts with actuals and simulated comparisons, and January plain route-median fares. Fare uses pickup and drop-off geography. Requested time is accepted and currently has no effect. The two Streamlit pages call this API. The isolated Midtown Center Kafka/Spark replay scores a frozen January model in a separate process. The dashboard does not consume its stream. The February GBT and route-and-time fare rule are offline experiments.
 
 ## Verified research record
+
+Final run (14 months), with owners from Git history:
+
+| Component | Observed outcome | Evidence and owner |
+|---|---|---|
+| 14-month cleaning and quarantine | Per-month raw, accepted and quarantined counts, recounted in Spark | Kaushik (job), on Tim's validation rules · [§1](FINAL_RESULTS.md#1-dataset) |
+| Demand and fare models | Validation and test MAE/RMSE for six models; model-selection check | Kaushik · [§3–§5](FINAL_RESULTS.md#3-fare-results) |
+| GBT investigation | Worse overall on test; weak in the busiest zones because of `maxBins` 32; no bug found | Kaushik · [§6](FINAL_RESULTS.md#6-gbt-sanity-check) |
+| Full-span API, dashboard, live prediction | Verified locally; live prediction reproduces Spark's batch predictions | Kaushik · [§12](FINAL_RESULTS.md#12-reproduce) |
+| MLflow | Two full-span runs in a local store | Kaushik · [§9](FINAL_RESULTS.md#9-mlflow) |
+
+### Earlier history: January/February 2024 record
+
+These results use smaller windows and are **not** the final results.
 
 | Component | Observed outcome | Evidence and owner |
 |---|---|---|
@@ -34,15 +61,25 @@ MAE units are pickups per zone-hour for demand and USD per trip for fare. Each c
 | Preserve every source trip | Invalid rows are quarantined with reasons; no deduplication | [Validation](VALIDATION.md) |
 | Source clock kept as `timestamp_ntz` | No timezone conversion; New York time and DST are unverified | [Contracts](CONTRACTS.md#january-hourly-demand-targets-v1) |
 | Covered zero is not missing | A covered hour without pickups counts zero; unknown coverage stays null | [Contracts](CONTRACTS.md#january-hourly-demand-targets-v1) |
-| Chronological splits | January: train Jan 1–21 (model fit Jan 8–21), validate Jan 22–24, test Jan 25–31. February: train Jan 1–Feb 14, validate Feb 15–21, test Feb 22–29 | handoffs below |
+| Final chronological split | Train all of 2023 (demand rows from 2023-01-08), validate January 2024, test February 2024 | [Final results §2](FINAL_RESULTS.md#2-split) |
+| Earlier chronological splits | January: train Jan 1–21 (model fit Jan 8–21), validate Jan 22–24, test Jan 25–31. February: train Jan 1–Feb 14, validate Feb 15–21, test Feb 22–29 | handoffs below |
 | Matched delays | Spread and concentrated withhold equal volumes each hour; only the previous hour is delayed | [pilot contract](CONTRACTS.md#january-batch-delay-simulation-v1) |
-| Serving defaults chosen by evidence | Weekly demand and plain January route median are served because they beat the January models on the test week | [demand](handoffs/demand-model.md#results), [fare](handoffs/fare-model.md) |
+| Final serving choice | Demand linear regression and 2023 route median: lowest validation MAE, and also lowest on test | [Final results §5](FINAL_RESULTS.md#5-model-selection-check) |
+| Earlier serving defaults | Weekly demand and plain January route median are served because they beat the January models on the test week | [demand](handoffs/demand-model.md#results), [fare](handoffs/fare-model.md) |
 | Pinned artifacts | Jobs and the API accept only checksum-matched inputs and publish immutable batches | [Runbook](RUNBOOK.md#verified-artifact-bundle) |
 | Requested fare time | Accepted by the API but has no effect on the served estimate | [consumer defaults](CONTRACTS.md#verified-local-consumer-defaults) |
 
 ## Key commands
 
-Full setup, tests and the demo are in the [Runbook](RUNBOOK.md#teammate-demo-and-reproduction). The shortest path, with the bundle in place, from the repository root:
+Final demo, from the repository root with `artifacts/fullspan-2023/` in place. Exact commands and venv setup are in the [Runbook](RUNBOOK.md#full-span-models-final):
+
+```bash
+PYTHONPATH=src .venv/bin/python -m taxi_intelligence.serving.fullspan_app
+TAXI_FULLSPAN_API_BASE_URL=http://127.0.0.1:8010 PYTHONPATH=src .venv-ui/bin/python \
+  -m streamlit run src/taxi_intelligence/dashboard/fullspan_app.py --server.port 8503 --server.address 127.0.0.1
+```
+
+Earlier January demo: full setup, tests and the demo are in the [Runbook](RUNBOOK.md#teammate-demo-and-reproduction). The shortest path, with the bundle in place, from the repository root:
 
 ```powershell
 python -m venv .venv
@@ -54,6 +91,20 @@ $env:PYTHONPATH = 'src'
 Then `http://127.0.0.1:8000/docs`. Component rerun commands: [demand baseline](handoffs/demand-baseline.md#commands), [demand model](handoffs/demand-model.md#runtime-and-commands), [February GBT](handoffs/demand-gbt.md#commands), [route-and-time fare](handoffs/fare-time-median.md#rerun), [replay](worklogs/january-kafka-replay.md#commands), [MLflow](handoffs/mlflow.md#reproduction-commands).
 
 ## Artifact lineage
+
+### Final run (14 months)
+
+All Git-ignored. No checksummed bundle of these artifacts has been published yet.
+
+| Stage | Path | Built from | Record |
+|---|---|---|---|
+| Raw TLC files | `data/tlc/yellow/yellow_tripdata_2023-01..2024-02.parquet` (14 files, 736,054,543 bytes) | TLC CloudFront monthly files | [§1](FINAL_RESULTS.md#1-dataset) |
+| Cleaned trips | `<data-root>/fullspan/clean_trips/` (by `source_month`, 390,466,634 bytes) | raw files and zone lookup | [§12](FINAL_RESULTS.md#12-reproduce); exists only in the cloud workspace where the run executed |
+| Models, medians, predictions, report | `artifacts/fullspan-2023/` (`report.json` SHA-256 `6bce3d51…`) | cleaned trips | [§12](FINAL_RESULTS.md#12-reproduce) |
+| Live-prediction weights | `artifacts/fullspan-2023/demand/live-model.json` | demand linear model, cleaned trips | [§12](FINAL_RESULTS.md#12-reproduce) |
+| MLflow runs | local `mlflow.db`, `mlruns/` | `report.json` and model folders | [§9](FINAL_RESULTS.md#9-mlflow) |
+
+### Earlier history (January/February 2024)
 
 All artifacts are Git-ignored; the [bundle](RUNBOOK.md#verified-artifact-bundle) carries the pinned copies. Batch IDs are the identifying prefixes in each path.
 
@@ -74,7 +125,11 @@ All artifacts are Git-ignored; the [bundle](RUNBOOK.md#verified-artifact-bundle)
 
 ## Size and remaining work
 
-The two original TLC Parquet files total **100,310,925 bytes** on disk. The footer-based sum of uncompressed column chunks is **158,338,390 bytes**. This measures Parquet-encoded column chunks before compression. The verified archive's size and checksum are in the [Runbook](RUNBOOK.md#verified-artifact-bundle). No broader backfill has been acquired or measured: any 2018–2025 or 2019–2025 expansion, and any 10 GB figure for it, is a projection. The [assignment guidelines](references/project-guidelines.pdf) use roughly 10 GB uncompressed as guidance and require a reproducible end-to-end analysis, demo, code, report and meaningful team collaboration.
+**Final dataset:** 14 files, 736,054,543 bytes on disk. Uncompressed, they are 1,192,909,039 bytes as Parquet column chunks (the measure used below) or 6,371,884,792 bytes decoded in memory (the `report.json` measure). See [Final results §1](FINAL_RESULTS.md#1-dataset).
+
+**Remaining work (final scope):** see [Status](STATUS.md#remaining-work-final-scope). Retraining and full-span replay are future work under [D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models).
+
+*Earlier size record and ownership notes (2026-12-02), kept as history:* the two original TLC Parquet files total **100,310,925 bytes** on disk. The footer-based sum of uncompressed column chunks is **158,338,390 bytes**. This measures Parquet-encoded column chunks before compression. The verified archive's size and checksum are in the [Runbook](RUNBOOK.md#verified-artifact-bundle). No broader backfill has been acquired or measured: any 2018–2025 or 2019–2025 expansion, and any 10 GB figure for it, is a projection. The [assignment guidelines](references/project-guidelines.pdf) use roughly 10 GB uncompressed as guidance and require a reproducible end-to-end analysis, demo, code, report and meaningful team collaboration.
 
 - **Tim** owns wider source inventory, raw and accepted processing, Kafka integration, Docker and CI. Broader backfill and clock/DST interpretation remain unverified.
 - **Kaushik** owns demand evaluation and scoring, combined API and MLflow. Align live scoring contracts with Tim and confirm the GBT on a fresh window before considering promotion.

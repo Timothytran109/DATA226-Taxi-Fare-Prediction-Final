@@ -31,7 +31,7 @@ Use a unique identifier, title, actual recording date, status (`Proposed`, `Acce
 ## D-003 — Incremental data scope
 
 - Date: 2026-11-29.
-- Status: Accepted (supplied context).
+- Status: Accepted (supplied context). The final dataset period is now set by [D-014](#d-014--final-scope-full-span-batch-models) (2026-12-03); subset-first development is complete.
 - Source/context: proposal reportedly suggested 2019–2025; user explicitly leaves final period unresolved.
 - Decision: develop on a small subset before expansion; do not finalize the dataset period yet.
 - Rationale: validate correctness and resource needs before scaling.
@@ -52,6 +52,7 @@ Use a unique identifier, title, actual recording date, status (`Proposed`, `Acce
 
 - Date: 2026-11-29 (recorded on the current task date).
 - Status: Accepted in part; [D-006](#d-006--scheduled-and-manual-candidate-retraining) supersedes any interpretation excluding separate scheduled/manual retraining and clarifies the fixed active model/explicit activation boundary. Replay/streaming commitments remain accepted. Original text below is preserved as history.
+- Status update 2026-12-03: [D-014](#d-014--final-scope-full-span-batch-models) records that the replay was **not run on the final full-span models**. The verified January 2024 replay pilot remains a working prototype; replay for the full-span models is future work.
 - Source/context: the user accepted Kafka historical replay and Spark Structured Streaming as committed deliverables, replacing D-002's stretch designation.
 - Decision: retain Spark batch ingestion/cleaning, demand and fare MLlib training/evaluation, MLflow experiment/artifact tracking, FastAPI, Streamlit, Docker environments, pipeline integration, and lightweight CI. Add required held-out chronological historical trip replay through Kafka, Spark Structured Streaming ingestion/aggregation and feature preparation, and updated demand forecasts using the fixed trained demand model. Newly available events update features and trigger inference at defined simulated forecast times. Online model retraining is outside the agreed scope. Use the dashboard label **Historical replay — live processing**; the source is not an external live feed. Interactive fare prediction remains separate.
 - Rationale: reflect the accepted batch-plus-streaming project direction and distinguish historical replay from live external data and online learning.
@@ -61,7 +62,7 @@ Use a unique identifier, title, actual recording date, status (`Proposed`, `Acce
 ## D-006 — Scheduled and manual candidate retraining
 
 - Date: 2026-11-29.
-- Status: Accepted (explicit user instruction); not implemented.
+- Status: **Superseded by [D-014](#d-014--final-scope-full-span-batch-models) on 2026-12-03 — dropped from the project; future work only.** Never implemented. Original record below is preserved as history.
 - Source/context: the user accepted independent demand/fare model lifecycles and scheduled/manual retraining, evaluation and operator-controlled activation.
 - Decision: adopt the [retraining and model lifecycle contract](CONTRACTS.md#retraining-and-model-lifecycle) as the authoritative behavior. It defines the three-month real-calendar schedule and manual shared pipeline, from-scratch rolling training/evaluation windows, untouched final project test/replay period, incumbent comparison, all-attempt records, background jobs, operator controls, gated manual activation, actual consumer reload, version attribution and rollback.
 - Rationale: allow evaluated replacement candidates without stopping current predictions or conflating historical replay with learning or activation.
@@ -71,7 +72,7 @@ Use a unique identifier, title, actual recording date, status (`Proposed`, `Acce
 ## D-007 — Original proposal and current scope authority
 
 - Date: 2026-11-29.
-- Status: Accepted (explicit user instruction).
+- Status: Accepted (explicit user instruction). Its instruction not to roll back scheduled/manual retraining is superseded by [D-014](#d-014--final-scope-full-span-batch-models) (2026-12-03); source-authority roles remain in effect.
 - Source/context: the user identifies `docs/references/project-proposal.pdf` as the original proposal and directs preservation of later accepted scope. Both proposal and course guidelines are now available and reviewed; see [source reconciliation](PROJECT.md#source-authority-and-proposal-differences).
 - Decision: preserve the proposal as historical evidence, not current scope authority. Use Project and accepted decisions for current scope, Contracts for accepted lifecycle/interfaces, and the guidelines for course requirements. Later accepted project decisions take precedence over conflicting proposal language; do not roll back committed Kafka/Structured Streaming or every-three-month scheduled/manual retraining to the proposal's initial plan.
 - Rationale: distinguish the original submission from the evolved accepted design and keep source provenance transparent.
@@ -127,11 +128,27 @@ Use a unique identifier, title, actual recording date, status (`Proposed`, `Acce
 ## D-013 — Current handoff serving defaults and research boundaries
 
 - Date: 2026-12-02.
-- Status: Recorded implementation and verified results. Any production promotion requires a separate decision.
+- Status: Recorded implementation and verified results. Any production promotion requires a separate decision. For the final demo, its serving defaults are superseded by [D-014](#d-014--final-scope-full-span-batch-models); the January combined app remains earlier history.
 - The local combined app uses the saved January weekly demand forecast and plain January route-median fare export. Replay uses the frozen January linear model in its isolated pilot. The February GBT and route-and-time fare rule remain offline; CatBoost stopped before test. The four MLflow runs were imported after training.
 - The [teammate index](START_HERE.md) links the paired results and owner evidence. March fare confirmation, a new export, and a reviewed change to requested-time handling are pending. D-006 remains accepted design.
 
+## D-014 — Final scope: full-span batch models
+
+- Date: 2026-12-03.
+- Status: Accepted (final scope confirmed by the team; recorded from Kaushik's task request).
+- Source/context: the team confirmed the final project scope after the 14-month training run. Verified figures are in [Final results](FINAL_RESULTS.md); this record does not repeat them.
+- Decision:
+  - The final models train on all of 2023, validate on January 2024 and test on February 2024. The dataset is the 14 months 2023-01 to 2024-02 (about 6.4 GB uncompressed), trained by [`fullspan_train.py`](../src/taxi_intelligence/models/fullspan_train.py).
+  - Served models: linear regression for demand and 2023 route medians for fare, through [`serving/fullspan_app.py`](../src/taxi_intelligence/serving/fullspan_app.py) and [`dashboard/fullspan_app.py`](../src/taxi_intelligence/dashboard/fullspan_app.py).
+  - Scheduled/manual retraining, 12-month rolling windows, model management and candidate activation ([D-006](#d-006--scheduled-and-manual-candidate-retraining)) are dropped and become future work.
+  - The Kafka + Structured Streaming replay ([D-005](#d-005--committed-historical-replay-and-streaming)) was not run on the final data. It remains a working January 2024 prototype; replay for the full-span models is future work.
+- Rationale: deliver a verified batch pipeline at the agreed data size within the course deadline, with honest scope boundaries.
+- Consequences: the January/February 2024 artifacts, verified bundle, combined app and delay pilot remain as earlier history and are not the final results. Open issues are listed in [Final results §13](FINAL_RESULTS.md#13-open-issues). The [retraining contract](CONTRACTS.md#retraining-and-model-lifecycle) is kept as future-work design, not a commitment.
+- Supersedes: D-006 (dropped); D-005 for the full-span models; D-003's open dataset period; D-007's no-rollback instruction for retraining; D-013's serving defaults for the final demo. D-001 and D-004 remain in effect.
+
 ## Proposals awaiting decisions
+
+[D-014](#d-014--final-scope-full-span-batch-models) settles the dataset period for the final project. The replay and retraining rows below are future work, not open commitments.
 
 No design proposals are accepted by this list. Use new records when concrete options and evidence are ready.
 

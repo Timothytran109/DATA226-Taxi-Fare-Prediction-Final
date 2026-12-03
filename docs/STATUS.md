@@ -1,5 +1,29 @@
 # Project status
 
+## Full-span training run and final scope - 2026-12-03
+
+**PASS.** The final models were trained on the 14-month dataset (2023-01 to 2024-02), using all of 2023 for training, January 2024 for validation and February 2024 for test. [Final results](FINAL_RESULTS.md) is the authoritative record of the dataset, metrics, leakage checks, tests and open issues; scope is recorded in [D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models). The run executed outside Docker in a cloud workspace, and the Docker reproduction is still pending ([§12](FINAL_RESULTS.md#12-reproduce)).
+
+| Area | State | Evidence |
+|---|---|---|
+| 14-month cleaning and quarantine | Verified; per-month counts recounted in Spark | [Final results §1](FINAL_RESULTS.md#1-dataset) |
+| Demand (weekly and previous-hour baselines, linear regression, GBT) and fare (route median, linear regression) | Evaluated on validation and test; linear regression and route median served | [§3–§5](FINAL_RESULTS.md#3-fare-results) |
+| Leakage boundaries | Verified from code and data | [§8](FINAL_RESULTS.md#8-leakage-check) |
+| Full-span API and dashboard (Demand forecast, Live prediction, Fare estimate, Model scorecard) | Verified locally | [§12](FINAL_RESULTS.md#12-reproduce), [Demo run-sheet](DEMO_RUNSHEET.md) |
+| MLflow | Two full-span runs logged from the saved report, in a local store | [§9](FINAL_RESULTS.md#9-mlflow) |
+| Unit tests | 84 run, OK, in a Docker-equivalent environment | [§10](FINAL_RESULTS.md#10-tests) |
+| Kafka replay, delay experiment | January 2024 prototype only; not run on the full-span models | [§11](FINAL_RESULTS.md#11-delay-experiment), [D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models) |
+| Retraining lifecycle | Dropped; future work | [D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models) |
+
+### Remaining work (final scope)
+
+- Run the full-span training once through Docker on a teammate machine, with a raised memory limit, and record the result.
+- Share the full-span artifacts with a checksummed bundle (none published yet).
+- Address the open issues in [Final results §13](FINAL_RESULTS.md#13-open-issues): timezone-dependent fare tests, `/app`-only test paths, and GBT behaviour in busy zones.
+- Future work, not commitments: replay of the full-span models through Kafka, scheduled/manual retraining, CI.
+
+The sections below are earlier history. Their January/February 2024 results are not the final results.
+
 ## Current handoff - 2026-12-02
 
 [Start Here](START_HERE.md#verified-research-record) indexes the verified January and February data, demand and fare comparisons, isolated replay, combined API, dashboard and MLflow outcomes. The completed route-and-time comparison lowered held-out February MAE from $3.0572 to $2.9077 on 857,912 trips. It awaits March confirmation and a new export and API review. Serving still uses the January route median. See the [publication worklog](worklogs/teammate-publication.md).
@@ -19,7 +43,7 @@
 | Combined FastAPI and two Streamlit pages | Verified locally on saved January artifacts | [API](handoffs/combined-api.md), [publication checks](worklogs/teammate-publication.md) |
 | Kafka and Structured Streaming replay | One isolated January case | [replay](worklogs/january-kafka-replay.md) |
 | MLflow | Four imported January runs; no logging during training | [import](handoffs/mlflow.md) |
-| CI, broader replay, live dashboard retrieval, retraining lifecycle | Not implemented | [Remaining work](#remaining-work) |
+| CI, broader replay, live dashboard retrieval, retraining lifecycle | Not implemented | [Remaining work](#remaining-work---2026-12-02-superseded) |
 
 ## January batch delay simulation - 2026-12-02
 
@@ -57,7 +81,9 @@ The [retraining design task](worklogs/retraining-design.md) reinspected those pl
 
 The [proposal reconciliation](worklogs/proposal-reconciliation.md) reviewed the now-available original proposal and guidelines on 2026-11-29. [Project](PROJECT.md#source-authority-and-proposal-differences) records source roles and differences; [D-007](DECISIONS.md#d-007--original-proposal-and-current-scope-authority) preserves later accepted scope. No runtime capability changed.
 
-## Remaining work
+## Remaining work - 2026-12-02 (superseded)
+
+Superseded on 2026-12-03 by [Remaining work (final scope)](#remaining-work-final-scope) and [D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models); the retraining lifecycle below is now future work. Original text:
 
 Broader backfill, New York clock and DST interpretation, live dashboard retrieval from replay, CI, and the full retraining lifecycle remain pending. The accepted lifecycle includes 12-month rolling training, quarterly and manual requests, evaluated promotion, verified consumer reload and rollback. Neither the February demand candidate nor the completed replacement fare rule is activated by this handoff. See [Start Here](START_HERE.md#size-and-remaining-work) for ownership and [Contracts](CONTRACTS.md) for design boundaries.
 
