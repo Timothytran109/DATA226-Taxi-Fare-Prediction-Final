@@ -8,6 +8,9 @@ Serves what ``models/fullspan_train.py`` produced. Nothing is retrained here:
   on the held-out months.
 * **Fare:** estimates from the 2023 route medians (the best fare model), with
   the 2023 overall median as the fallback for routes never seen in training.
+* **Live demand:** ``/fullspan/demand/live`` computes a next-hour forecast at
+  request time from the exported linear-regression weights
+  (``models/export_live_demand.py``), for any hour, with optional what-if inputs.
 
 Run from the repository root (API environment, ``requirements.api.lock``)::
 
@@ -20,13 +23,16 @@ import argparse
 import csv
 import json
 import os
-from datetime import date, datetime
+import time
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pyarrow.parquet as pq
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
+
+from taxi_intelligence.serving.live_demand import DAY_NAMES, LAGS, LiveDemandModel, hour_index
 
 DEFAULT_ARTIFACTS = Path("artifacts/fullspan-2023")
 DEFAULT_ZONE_LOOKUP = Path("data/reference/taxi_zones/taxi_zone_lookup.csv")
@@ -78,6 +84,8 @@ class FullspanResults:
         for positions in self.days.values():
             positions.sort(key=lambda p: self.hours[p])
         self.zone_ids = sorted({zone for zone, _ in self.index})
+        live_path = artifacts / "demand" / "live-model.json"
+        self.live = LiveDemandModel(json.loads(live_path.read_text(encoding="utf-8"))) if live_path.is_file() else None
         self.first_hour = min(self.hours)
         self.last_hour = max(self.hours)
 
@@ -168,6 +176,66 @@ def create_app(results: FullspanResults) -> FastAPI:
             for name in rows[0]["predictions"]
         }
         return {**results.zone(zone_id), "day": day.isoformat(), "hours": rows, "day_mae": day_mae}
+
+    def live_model() -> LiveDemandModel:
+        if results.live is None:
+            raise HTTPException(503, "Live model not exported; run models/export_live_demand.py")
+        return results.live
+
+    @app.get("/fullspan/demand/profile")
+    def demand_profile(zone_id: int = Query(gt=0)):
+        live = live_model()
+        if not live.has_zone(zone_id):
+            raise HTTPException(404, "Unknown demand zone")
+        return {**results.zone(zone_id), "typical_pickups_by_hour_2023": live.profile[zone_id]}
+
+    @app.get("/fullspan/demand/live")
+    def demand_live(
+        zone_id: int = Query(gt=0),
+        target_hour: datetime = Query(description="Any hour, YYYY-MM-DDTHH:00:00"),
+        lag_1h: float | None = Query(None, ge=0, description="Pickups in the previous hour (default: recorded)"),
+        lag_24h: float | None = Query(None, ge=0, description="Pickups at this hour yesterday (default: recorded)"),
+        lag_168h: float | None = Query(None, ge=0, description="Pickups at this hour last week (default: recorded)"),
+    ):
+        """Compute a next-hour forecast now, from the trained model's weights."""
+        started = time.perf_counter()
+        live = live_model()
+        if target_hour.minute or target_hour.second or target_hour.microsecond or target_hour.tzinfo:
+            raise HTTPException(422, "target_hour must be on the hour, with no timezone")
+        if not live.has_zone(zone_id):
+            raise HTTPException(404, "Unknown demand zone")
+        index = hour_index(target_hour)
+        inputs = live.inputs(zone_id, index, {"lag_1h": lag_1h, "lag_24h": lag_24h, "lag_168h": lag_168h})
+        missing = [name for name in LAGS if inputs["values"][name] is None]
+        if missing:
+            raise HTTPException(422, f"No recorded pickups for {', '.join(missing)} at that hour; pass them as query parameters")
+        prediction, raw, contributions = live.predict(inputs["values"], inputs["hour_of_day"], inputs["day_of_week"])
+        elapsed_ms = (time.perf_counter() - started) * 1000
+
+        batch_check = None
+        position = results.index.get((zone_id, target_hour))
+        if position is not None and all(source == "recorded" for source in inputs["sources"].values() if source != "2023 profile"):
+            spark_prediction = float(results.columns[SERVED_DEMAND_MODEL][position])
+            batch_check = {
+                "spark_batch_prediction": spark_prediction,
+                "difference": prediction - spark_prediction,
+                "actual_pickups": float(results.columns["actual_pickups"][position]),
+            }
+        return {
+            **results.zone(zone_id),
+            "target_hour": target_hour.isoformat(),
+            "hour_of_day": inputs["hour_of_day"],
+            "day_of_week": DAY_NAMES[inputs["day_of_week"]],
+            "inputs": {name: {"value": inputs["values"][name], "source": inputs["sources"][name]} for name in inputs["values"]},
+            "contributions": contributions,
+            "prediction": prediction,
+            "raw_prediction": raw,
+            "model": live.spec["model"],
+            "trained_on": live.spec["trained_on"],
+            "computed_at": datetime.now(UTC).isoformat(timespec="milliseconds"),
+            "compute_ms": round(elapsed_ms, 3),
+            "batch_check": batch_check,
+        }
 
     @app.post("/fullspan/fare/estimate")
     def fare_estimate(request: FareEstimateRequest):
