@@ -8,16 +8,16 @@ Supported execution: Docker Desktop Linux containers and Compose v2, with the ca
 
 ```powershell
 docker compose build pipeline
-docker compose -f compose.notebook.yaml build
-docker compose -f compose.notebook.yaml run --rm notebook
+docker compose -f docker/compose.notebook.yaml build
+docker compose -f docker/compose.notebook.yaml run --rm notebook
 ```
 
-The optional image adds a Python kernel, NBClient/NBFormat and Matplotlib; no Jupyter web service is started. Open saved outputs in VS Code/Jupyter, or rerun headlessly with the commands above. It does not add notebook dependencies to the production image. `requirements.notebook.in` records direct tool pins and `requirements.notebook.lock` pins/hashes the complete Linux amd64/Python 3.12 closure (pip dry-run JSON report was used for resolution). Production dependency/build locks remain unchanged. Other architectures require validation or a separate lock; the optional Compose service selects linux/amd64.
+The optional image adds a Python kernel, NBClient/NBFormat and Matplotlib; no Jupyter web service is started. Open saved outputs in VS Code/Jupyter, or rerun headlessly with the commands above. It does not add notebook dependencies to the production image. `requirements/notebook.in` records direct tool pins and `requirements/notebook.lock` pins/hashes the complete Linux amd64/Python 3.12 closure (pip dry-run JSON report was used for resolution). Production dependency/build locks remain unchanged. Other architectures require validation or a separate lock; the optional Compose service selects linux/amd64.
 
 Both working-directory modes are supported. To execute with the kernel starting in `notebooks/`:
 
 ```powershell
-docker compose -f compose.notebook.yaml run --rm notebook python /workspace/pipelines/execute_notebook.py --cwd notebooks
+docker compose -f docker/compose.notebook.yaml run --rm notebook python /workspace/pipelines/execute_notebook.py --cwd notebooks
 ```
 
 `execute_notebook.py` clears stale outputs before running, stops on errors and saves the current run/error without inventing later outputs. Only the notebook directory is writable; data, source manifests and execution helper are read-only mounts. No source mount hides the installed package. Headless runs retain tables and PNG charts in the tracked notebook; temporary resolution/audit outputs belong under ignored artifacts/data or OS temp. Each run uses bounded local Spark resources and stops its session. Missing data/dependencies produce explicit errors; no historical/sample fallback is used for computed results. Historical JSON may be absent on another teammate's machine and will be labelled unavailable.

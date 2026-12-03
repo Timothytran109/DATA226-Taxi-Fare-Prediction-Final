@@ -799,7 +799,7 @@ def import_runs(specs: tuple[RunSpec, ...], tracking_uri: str) -> None:
         from mlflow.tracking import MlflowClient
     except ImportError as error:
         raise RuntimeError(
-            "MLflow is required; install the isolated requirements.mlflow.lock"
+            "MLflow is required; install the isolated requirements/mlflow.lock"
         ) from error
 
     client = MlflowClient(tracking_uri=tracking_uri)

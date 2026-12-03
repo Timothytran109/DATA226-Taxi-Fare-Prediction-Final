@@ -1,9 +1,11 @@
 # Allow only files required to build the installed package.
 **
 !pyproject.toml
-!requirements.lock
-!build-requirements.lock
-!requirements.notebook.lock
+!requirements/
+requirements/**
+!requirements/pipeline.lock
+!requirements/build.lock
+!requirements/notebook.lock
 !docker/
 docker/**
 !docker/Dockerfile.pipeline

@@ -205,12 +205,12 @@ controls and unresolved mechanisms are authoritative in the
 - Python 3.12, PySpark 3.5.6 and Spark MLlib in a Docker pipeline image
 - Kafka (Confluent 7.8.0) and Spark Structured Streaming for the isolated replay
 - FastAPI and Uvicorn, Streamlit, MLflow 3.18.0
-- Docker Compose; a GitHub Actions workflow runs the unit tests (`.github/workflows/tests.yml`; first run on GitHub not yet checked)
+- Docker Compose; a GitHub Actions workflow runs the unit tests (`.github/workflows/tests.yml`; passing on `main`)
 
-Dependencies are pinned in `pyproject.toml` and hash-checked lock files: the
-pipeline (`requirements.lock`), API (`requirements.api.lock`), dashboard
-(`requirements.ui.lock`), MLflow (`requirements.mlflow.lock`), MLlib runs
-(`requirements.demand-model.lock`) and notebook (`requirements.notebook.lock`).
+Dependencies are pinned in `pyproject.toml` and hash-checked lock files in `requirements/`: the
+pipeline (`requirements/pipeline.lock`), API (`requirements/api.lock`), dashboard
+(`requirements/ui.lock`), MLflow (`requirements/mlflow.lock`), MLlib runs
+(`requirements/demand-model.lock`) and notebook (`requirements/notebook.lock`).
 
 ## Team ownership
 
@@ -225,14 +225,17 @@ component responsibilities and shared expectations.
 
 ## Repository guide
 
+The full file-by-file map, including which code is final and which is earlier pilot work, is [docs/REPO_MAP.md](docs/REPO_MAP.md). `compose.yaml` and `pyproject.toml` stay at the root; the other Compose files and every lock file are in folders.
+
 | Path | Purpose |
 |---|---|
 | src/taxi_intelligence/ | Ingestion, processing, features, models, replay, serving, dashboard and MLflow import |
-| pipelines/ | Notebook execution helper |
+| requirements/ | Hash-checked dependency lock files (`pipeline`, `api`, `ui`, `mlflow`, `demand-model`, `notebook`, `build`) |
+| docker/ | Dockerfiles, `compose.notebook.yaml`, `compose.replay.yaml` and the replay resolver |
 | configs/ | Versioned source manifests and validation contracts |
 | tests/unit/ | Focused unit and fixture tests |
-| docker/ | Pipeline and notebook Dockerfiles and replay resolver; Compose files sit at the root |
-| docs/ | Shared project context and technical documentation |
+| pipelines/ | Notebook execution helper |
+| [docs/](docs/REPO_MAP.md) | Shared project context and technical documentation |
 | [docs/handoffs/](docs/START_HERE.md) | Dated component handoffs, indexed from Start Here |
 | [docs/worklogs/](docs/worklogs/README.md) | Task evidence |
 | [notebooks/](notebooks/README.md) | Executed ingestion results, tables/charts and exploration conventions |

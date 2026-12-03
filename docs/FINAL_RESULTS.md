@@ -168,7 +168,7 @@ Port 5001 is used because macOS AirPlay Receiver occupies port 5000.
 
 ## 10. Tests
 
-Full suite: `python -m unittest discover -s tests/unit` on `main` at `8d4811c`, run on 2026-12-03 in an environment built from the repo locks: Python 3.12.3; `requirements.lock` (PySpark 3.5.6, PyArrow 19.0.1), `requirements.demand-model.lock` (NumPy 2.5.5) and `requirements.api.lock` (FastAPI 0.165.0); Java 17.
+Full suite: `python -m unittest discover -s tests/unit` on `main` at `8d4811c`, run on 2026-12-03 in an environment built from the repo locks: Python 3.12.3; `requirements/pipeline.lock` (PySpark 3.5.6, PyArrow 19.0.1), `requirements/demand-model.lock` (NumPy 2.5.5) and `requirements/api.lock` (FastAPI 0.165.0); Java 17.
 
 | Attempt | Setting | Result |
 |---|---|---|
@@ -190,13 +190,13 @@ The documented Docker command in the [Runbook](RUNBOOK.md#run-the-tests) was not
 
 Then export the live-prediction weights with `python -m taxi_intelligence.models.export_live_demand` (same environment). It reads the cleaned trips and refuses to write if any saved prediction differs from Spark by more than 10⁻⁶. The recorded run reported a maximum difference of 2.27 × 10⁻¹³ over 378,720 rows.
 
-**API** (port 8010, API venv from `requirements.api.lock`):
+**API** (port 8010, API venv from `requirements/api.lock`):
 
 ```bash
 PYTHONPATH=src .venv/bin/python -m taxi_intelligence.serving.fullspan_app
 ```
 
-**Dashboard** (port 8503, UI venv from `requirements.ui.lock`):
+**Dashboard** (port 8503, UI venv from `requirements/ui.lock`):
 
 ```bash
 TAXI_FULLSPAN_API_BASE_URL=http://127.0.0.1:8010 PYTHONPATH=src .venv-ui/bin/python \

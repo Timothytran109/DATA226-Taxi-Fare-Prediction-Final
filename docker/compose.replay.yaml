@@ -44,12 +44,12 @@ services:
         --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.6
         pyspark-shell
     volumes:
-      - ./src:/app/task-src:ro
-      - ./data:/app/data:ro
-      - ./artifacts:/app/artifacts:ro
-      - ./data/replay/midtown-center:/app/replay
-      - ./requirements.demand-model.lock:/app/requirements.demand-model.lock:ro
-      - ./docker/replay-ivy.xml:/app/replay-ivy.xml:ro
+      - ../src:/app/task-src:ro
+      - ../data:/app/data:ro
+      - ../artifacts:/app/artifacts:ro
+      - ../data/replay/midtown-center:/app/replay
+      - ../requirements/demand-model.lock:/app/requirements.demand-model.lock:ro
+      - ./replay-ivy.xml:/app/replay-ivy.xml:ro
     command:
       - /bin/sh
       - -ec

@@ -83,7 +83,7 @@ Earlier January demo: full setup, tests and the demo are in the [Runbook](RUNBOO
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements.api.lock
+.\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements/api.lock
 $env:PYTHONPATH = 'src'
 .\.venv\Scripts\python.exe -m taxi_intelligence.serving.app
 ```
