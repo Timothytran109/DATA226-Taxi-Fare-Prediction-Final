@@ -8,10 +8,13 @@ Build a reproducible system using NYC TLC Yellow Taxi trip records to study obse
 
 The system should connect source acquisition and validation, Spark batch cleaning, feature engineering, Spark MLlib training/evaluation, MLflow experiment/artifact tracking, held-out chronological replay through Kafka, Spark Structured Streaming aggregation and feature preparation, fixed-model demand inference, FastAPI, and Streamlit. Interactive fare prediction is a separate serving path. Docker environments, pipeline integration, and lightweight GitHub Actions checks are committed supporting deliverables. The verified Jan–Feb research and current local demo are indexed in [Start Here](START_HERE.md). [Status](STATUS.md) distinguishes verified capabilities from the broader design.
 
+**Final scope ([D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models), 2026-12-03):** the delivered system is the batch pipeline over 14 months (2023-01 to 2024-02), with training on 2023, validation on January 2024 and test on February 2024. It serves demand linear regression and 2023 route-median fares through FastAPI and Streamlit and logs to MLflow. Results are in [Final results](FINAL_RESULTS.md). Kafka replay for the final models and the retraining lifecycle described below are future work; the paragraph above and the scope list below record the earlier, broader design.
+
 ## Scope and exclusions
 
-- Committed: historical batch processing, two prediction tasks, chronological evaluation against simple baselines, tracked experiments/artifacts, Kafka historical replay, Spark Structured Streaming, updated demand features/forecasts, API/UI integration, reproducibility, tests, and documentation.
-- Start on a small subset before expanding. The proposal's initial 2019–2025 period is unresolved; select final source coverage only after checking availability, resources, and evaluation needs.
+- **Final (D-014):** 14-month historical batch processing, both prediction tasks, chronological evaluation against baselines, MLflow tracking, FastAPI/Streamlit serving, reproducibility, tests and documentation. Prototype only: the January 2024 Kafka replay. Future work: replay of the final models, CI, and the retraining lifecycle in the bullets below.
+- *Earlier scope (superseded where D-014 differs):* Committed: historical batch processing, two prediction tasks, chronological evaluation against simple baselines, tracked experiments/artifacts, Kafka historical replay, Spark Structured Streaming, updated demand features/forecasts, API/UI integration, reproducibility, tests, and documentation.
+- Start on a small subset before expanding (done; the final period is 2023-01 to 2024-02 under D-014). The proposal's initial 2019–2025 period was unresolved at the time; select final source coverage only after checking availability, resources, and evaluation needs.
 - Build the batch foundation first, then integrate streaming. This is implementation order, not an optional scope designation; see [D-005](DECISIONS.md#d-005--committed-historical-replay-and-streaming).
 - Replay held-out historical trip events, not an external live feed. Use the dashboard label **Historical replay — live processing**.
 - Replay events update features and invoke the fixed active demand model at defined simulated forecast times. Separate scheduled/manual retraining and explicit operator activation are accepted under [D-006](DECISIONS.md#d-006--scheduled-and-manual-candidate-retraining); replay does not train or implicitly activate models.
@@ -32,10 +35,10 @@ Do not revert current scope to match the original proposal. Source availability/
 | Topic | Original proposal evidence | Current accepted position / difference |
 |---|---|---|
 | Identity | Page 1 heading says DATA 228 and uses NYC Taxi Demand and Fare Intelligence | DATA 226; current project name NYC Taxi Intelligence. Preserve the original PDF heading as historical evidence. |
-| Kafka/streaming | Page 1 abstract and technical approach describe Kafka/Spark Structured Streaming as optional | Committed held-out historical replay and streaming deliverables under [D-005](DECISIONS.md#d-005--committed-historical-replay-and-streaming), with D-006's lifecycle clarification. Batch-first is implementation order. |
-| Retraining/activation | Pages 1–2 mention MLflow experiments/model versions, but specify no recurring candidate/activation lifecycle | Every-three-month real-calendar retraining and manual requests, independent demand/fare versions, evaluation gates, manual activation with verified reload and rollback under [D-006](DECISIONS.md#d-006--scheduled-and-manual-candidate-retraining). Exact rules remain authoritative in the [lifecycle contract](CONTRACTS.md#retraining-and-model-lifecycle). This is a later addition, not an omission to fill from proposal assumptions. |
-| Dataset period | Page 1 suggests initially 2019–2025 with possible expansion | Final period remains unresolved under D-003; develop on a small subset first and validate coverage. The full retraining eligibility policy is not waived. |
-| Size | Page 1 describes exceeding 10 GB as a course requirement | Guidelines page 1 explicitly makes roughly 10 GB a guide rather than a hard rule. Measured Jan–Feb input and projection boundaries are recorded in [Start Here](START_HERE.md#size-and-remaining-work). |
+| Kafka/streaming | Page 1 abstract and technical approach describe Kafka/Spark Structured Streaming as optional | Committed held-out historical replay and streaming deliverables under [D-005](DECISIONS.md#d-005--committed-historical-replay-and-streaming), with D-006's lifecycle clarification. Batch-first is implementation order. **D-014:** the January 2024 replay is a working prototype; replay for the final models is future work. |
+| Retraining/activation | Pages 1–2 mention MLflow experiments/model versions, but specify no recurring candidate/activation lifecycle | Every-three-month real-calendar retraining and manual requests, independent demand/fare versions, evaluation gates, manual activation with verified reload and rollback under [D-006](DECISIONS.md#d-006--scheduled-and-manual-candidate-retraining). Exact rules remain authoritative in the [lifecycle contract](CONTRACTS.md#retraining-and-model-lifecycle). This is a later addition, not an omission to fill from proposal assumptions. **D-014:** dropped from the project; future work only. |
+| Dataset period | Page 1 suggests initially 2019–2025 with possible expansion | **Final period (D-014): 2023-01 to 2024-02**, with train 2023, validation January 2024 and test February 2024. Earlier: unresolved under D-003. |
+| Size | Page 1 describes exceeding 10 GB as a course requirement | Guidelines page 1 explicitly makes roughly 10 GB a guide rather than a hard rule. Measured Jan–Feb input and projection boundaries are recorded in [Start Here](START_HERE.md#size-and-remaining-work). Final dataset: 6.37 GB decoded in memory, or 1.19 GB as uncompressed Parquet column chunks; see [Final results §1](FINAL_RESULTS.md#1-dataset). |
 | Feature availability/evaluation | Page 1 lists source fields/features including distance and refers to held-out evaluation across pages 1–2 | Lists do not approve inference inputs. Contracts require simulated-time availability, no post-trip inputs at pickup time for pickup forecasts, chronological evaluation and a protected final test/replay period. Fare target/inputs and detailed interfaces remain TBD. |
 
 ## Assignment requirements and deliverables
@@ -73,6 +76,8 @@ Tim's integration role does not make him responsible for implementing or repairi
 
 Timothy and Kaushik jointly define the streaming aggregation-to-scoring contract. Tim owns streaming ingestion/aggregation correctness; Kaushik owns demand feature semantics and scoring consistency. Each remains responsible for their own component, including compatibility fixes.
 
+**Final-scope ownership notes (2026-12-03, from Git history on `main`):** the final full-span work (2023 source manifests, MLflow logging, the 14-month training job, the full-span API and dashboard, live prediction; PRs #4–#8) was committed by Kaushik. The earlier January/February foundations (ingestion, validation, hourly grids, delay pilot, Kafka replay prototype, Docker environment) arrived through Tim's PRs #2–#3, which also carried other members' components; per-component owners for that work are in [Start Here](START_HERE.md#earlier-history-januaryfebruary-2024-record). Streaming-scoring, replay-visualization and retraining responsibilities above apply only if that future work is resumed.
+
 Existing owners continue to own demand/fare training, MLflow/FastAPI, dashboard, and pipeline integration respectively. Assign concrete worker/scheduler/persistence/authorization infrastructure ownership during design; this documentation does not silently assign or select new infrastructure.
 
 ## Milestone checkpoints
@@ -83,31 +88,31 @@ The 2026-12-01 [initial acquisition implementation](worklogs/one-month-ingestion
 
 These are ordered review gates, not dated commitments. Track current progress in [Status](STATUS.md).
 
-| Checkpoint | Review evidence | Coordination |
-|---|---|---|
-| Scope and contract agreement | Verified assignment summary, originality review, subset/coverage, time/target/feature definitions | Everyone; component owners approve boundaries |
-| Reproducible subset pipeline | Provenance, unchanged raw files, cleaning/quality report, repeatable outputs, small checks | Tim with downstream owners |
-| Two evaluated models | Leakage review, chronological splits, baselines, metrics and MLflow run/artifact traceability | Kaushik and Tramy; Tim supports integration |
-| Candidate lifecycle | Shared scheduled/manual pipeline, eligible full windows, untouched final test/replay period, comparison/check records, manual activation with reload/rollback evidence | Model owners and API/UI/integration owners; execution infrastructure ownership TBD |
-| Replay and streaming integration | Held-out replay through Kafka and Structured Streaming, aggregation-to-scoring contract, fixed-model inference and reset/recovery evidence | Tim and Kaushik; Tramy for visualization |
-| Integrated demonstration | Demand outputs and separate fare prediction through API/UI, replay visualization, repeatable Docker environment and lightweight CI | Owners of each component |
-| Submission readiness | Fresh-run evidence, limitations, report diagram/table structures, presentation/demo, collaboration record | Everyone |
+| Checkpoint | Review evidence | Coordination | Status 2026-12-03 |
+|---|---|---|---|
+| Scope and contract agreement | Verified assignment summary, originality review, subset/coverage, time/target/feature definitions | Everyone; component owners approve boundaries | Final scope recorded ([D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models)); originality review still open |
+| Reproducible subset pipeline | Provenance, unchanged raw files, cleaning/quality report, repeatable outputs, small checks | Tim with downstream owners | Done for Jan/Feb 2024; extended to 14 months ([§1](FINAL_RESULTS.md#1-dataset)); Docker rerun of the 14-month job pending |
+| Two evaluated models | Leakage review, chronological splits, baselines, metrics and MLflow run/artifact traceability | Kaushik and Tramy; Tim supports integration | Done ([Final results](FINAL_RESULTS.md)) |
+| Candidate lifecycle | Shared scheduled/manual pipeline, eligible full windows, untouched final test/replay period, comparison/check records, manual activation with reload/rollback evidence | Model owners and API/UI/integration owners; execution infrastructure ownership TBD | Dropped; future work |
+| Replay and streaming integration | Held-out replay through Kafka and Structured Streaming, aggregation-to-scoring contract, fixed-model inference and reset/recovery evidence | Tim and Kaushik; Tramy for visualization | January 2024 prototype only; future work for the final models |
+| Integrated demonstration | Demand outputs and separate fare prediction through API/UI, replay visualization, repeatable Docker environment and lightweight CI | Owners of each component | Full-span API and dashboard verified locally; no replay view; CI not implemented |
+| Submission readiness | Fresh-run evidence, limitations, report diagram/table structures, presentation/demo, collaboration record | Everyone | In progress: presentation 2026-12-03; report pending |
 
 ## Success criteria
 
 - A documented, repeatable path from selected source files to both prediction tasks, with coverage and data quality evidence.
 - Explicit temporal/feature contracts, training/inference consistency, chronological evaluation, and baseline comparisons; no performance threshold is claimed yet.
 - Predictions and evaluation results demonstrable through the agreed API/UI workflow, with limitations stated.
-- Committed replay/streaming path integrated after batch/model foundations, with fixed-model demand inference and no future-information exposure.
+- *(January prototype only; future work for the final models under D-014.)* Committed replay/streaming path integrated after batch/model foundations, with fixed-model demand inference and no future-information exposure.
 - Traceable inputs, code, configuration, experiments, artifacts, and checks; reproducibility demonstrated at the agreed scale.
-- Independent model lifecycle with background training, current-model availability, operator-only gated activation, verified loading, version-attributed predictions and rollback; see [Contracts](CONTRACTS.md#retraining-and-model-lifecycle).
+- *(Future work under D-014.)* Independent model lifecycle with background training, current-model availability, operator-only gated activation, verified loading, version-attributed predictions and rollback; see [Contracts](CONTRACTS.md#retraining-and-model-lifecycle).
 - Deliverables address the verified assignment, originality contribution, and sustained team collaboration.
 
 ## Unresolved questions
 
 1. Has the instructor been notified of direction changes as requested by the guidelines, and where is that evidence recorded? Sources are now available and reviewed; no notification or approval is claimed.
 2. What prior work has been reviewed, and what distinct contribution will the team test?
-3. Which small subset and eventual period/volume fit source coverage and available resources?
+3. Which small subset and eventual period/volume fit source coverage and available resources? *Answered by D-014: 2023-01 to 2024-02.*
 4. What timezone, daylight-saving, missing-coverage, issue-time, lag, fare-target, and input-availability rules will be accepted? See [Contracts](CONTRACTS.md).
 5. Which replay/time/event, state/recovery, aggregation-to-scoring, prediction retrieval, and dashboard refresh contracts fit the accepted flow? See [Contracts](CONTRACTS.md#historical-replay-and-streaming-contracts).
 6. Which exact coverage/eligibility rules and reserved final test/replay dates, metrics, baselines, numerical thresholds and zone-level regression limits will the team adopt within the accepted lifecycle? Which worker, scheduler, job persistence, authorization, concurrency and reload mechanisms will implement it?
@@ -116,7 +121,7 @@ Record accepted choices in [Decisions](DECISIONS.md) and update the authoritativ
 
 ## Proposed demo acceptance criteria — pending team review
 
-These are proposed criteria, not accepted thresholds or successful checks:
+The final demo follows the [run-sheet](DEMO_RUNSHEET.md). The replay criteria below apply only if full-span replay (future work) is resumed. They are proposed criteria, not accepted thresholds or successful checks:
 
 - Events pass through Kafka and Spark Structured Streaming.
 - Replay progress and observed pickup counts are visible.

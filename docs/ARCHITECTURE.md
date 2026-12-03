@@ -2,7 +2,33 @@
 
 This is the accepted project direction from supplied context, not a deployed system. [Status](STATUS.md) records verified implementation. [Project](PROJECT.md) defines scope and ownership; [Contracts](CONTRACTS.md) defines boundaries.
 
-## Verified local execution
+The **verified final flow** is the full-span batch pipeline directly below ([D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models)). Later sections keep the earlier January/February execution and the earlier target design. In that design, Kafka replay of the final models and the retraining lifecycle are future work.
+
+## Verified final flow — full-span batch pipeline (2026-12-03)
+
+```mermaid
+flowchart LR
+    TLC["14 TLC monthly Parquet files, 2023-01 to 2024-02"] --> CLEAN["Spark cleaning: accepted and quarantined with reasons"]
+    CLEAN --> FROWS["Fare rows: geographic drop-off, fare > 0"]
+    CLEAN --> GRID["Zone-hour grid, 263 zones: lags 1h/24h/168h, hour, day, 2023 zone-hour mean"]
+    FROWS --> SPLIT["Chronological split: train 2023, validate Jan 2024, test Feb 2024"]
+    GRID --> SPLIT
+    SPLIT --> FML["Fare: 2023 route medians, linear regression"]
+    SPLIT --> DML["Demand: weekly and previous-hour baselines, linear regression, GBT"]
+    FML --> ART["artifacts/fullspan-2023: models, route medians, Jan-Feb predictions, report.json"]
+    DML --> ART
+    ART --> LIVE["export_live_demand: live-model.json"]
+    ART --> MLF["MLflow: fare and demand runs"]
+    ART --> API["FastAPI fullspan_app, port 8010"]
+    LIVE --> API
+    API --> UI["Streamlit: Demand forecast, Live prediction, Fare estimate, Model scorecard"]
+    ART -.-> KAFKA["Future work: Kafka replay of the final models"]
+    ART -.-> RETRAIN["Future work: scheduled/manual retraining"]
+```
+
+API routes in [`serving/fullspan_app.py`](../src/taxi_intelligence/serving/fullspan_app.py): `GET /health`, `GET /fullspan/summary`, `GET /fullspan/zones`, `GET /fullspan/demand/forecast`, `GET /fullspan/demand/day`, `GET /fullspan/demand/profile`, `GET /fullspan/demand/live` and `POST /fullspan/fare/estimate`. The forecast and day routes serve the saved Spark predictions. The live route recomputes the linear-regression forecast at request time from the exported weights, which reproduce the saved predictions ([Final results §12](FINAL_RESULTS.md#12-reproduce)). Dashed arrows are not implemented. Metrics, checks and limitations are in [Final results](FINAL_RESULTS.md).
+
+## Earlier verified local execution (January/February 2024)
 
 Verified acquisition and validation produce two monthly batches and hourly grids. Batch evaluation writes separate January and February artifacts. The combined FastAPI app reads the pinned saved January demand comparison and January plain route-median fare export, and the two Streamlit pages call it. The offline GBT and route-and-time rule remain separate. MLflow imports saved January reports.
 
@@ -26,7 +52,9 @@ February GBT and the February route-and-time fare rule are offline outputs with 
 
 Kafka and Spark Structured Streaming run the isolated Midtown Center pilot, with an explicit cutoff, restored late history and a frozen January model. It writes a replay-specific local forecast and report. Dashboard retrieval of live replay state is future work. See [Start Here](START_HERE.md) and the [verified Runbook](RUNBOOK.md#teammate-demo-and-reproduction).
 
-## Target system flow
+## Earlier target system flow (design)
+
+This is the earlier accepted design. Under [D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models), the replay branch is only a January 2024 prototype and the lifecycle branch (schedule, Model Management, candidate activation) is future work. Neither is part of the delivered system.
 
 ```mermaid
 flowchart LR
@@ -137,6 +165,8 @@ The separate **Model Management** page offers demand/fare selection, planned dat
 | Independent candidate lifecycle and manual activation | Worker/scheduler/authorization/persistence, calendar anchor, numerical/zone checks, atomicity/recovery and load confirmation |
 
 Implement batch foundations and evaluated models first, then replay/streaming integration, then verify the complete API/UI demonstration. This ordering does not reduce the committed scope.
+
+*Update 2026-12-03 ([D-014](DECISIONS.md#d-014--final-scope-full-span-batch-models)):* the small-subset row is resolved (final period 2023-01 to 2024-02). The Kafka, fixed-inference-from-replay and candidate-lifecycle rows are future work, not open commitments. GitHub Actions checks are not implemented.
 
 Approve consequential choices through [Decisions](DECISIONS.md), update contracts, and add verified operations to the [runbook](RUNBOOK.md). The compact diagram is a starting point for the report; detailed accepted table structures are still pending contract work.
 
