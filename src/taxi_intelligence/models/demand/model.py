@@ -24,6 +24,7 @@ from taxi_intelligence.ingestion.acquire import publish_no_replace
 from taxi_intelligence.ingestion.inspect import create_spark_session
 from taxi_intelligence.models.demand import baseline
 from taxi_intelligence.processing.batch import sha
+from taxi_intelligence.experiments import mlflow_logging
 
 BASELINE_BATCH = baseline.OUTPUT_ROOT / "batch=1bcc19788217afd23a681fad"
 BASELINE_REPORT_SHA = "a065c16b31d9a49a3a653e0acdf6044e8b122a66e9a212d9dda73b410cffc4b6"
@@ -827,6 +828,12 @@ def main():
             spark.stop()
         for key in ("inventory", "schemas", "identity", "coefficients"):
             result.pop(key, None)
+        if not args.verify_only:
+            mlflow_logging.log_training_run(
+                result,
+                run_name=f"demand_linear_{args.step}",
+                model_name="demand-linear-regression",
+            )
         print(json.dumps(result, indent=2, allow_nan=False))
     except Exception:
         logging.exception("January demand model %s failed", args.step)
