@@ -94,12 +94,12 @@ Then `http://127.0.0.1:8000/docs`. Component rerun commands: [demand baseline](h
 
 ### Final run (14 months)
 
-All Git-ignored. No checksummed bundle of these artifacts has been published yet.
+All Git-ignored. A checksummed demo ZIP from the clean Docker rerun is available locally for teammate transfer. [Runbook](RUNBOOK.md#inputs-and-artifacts)
 
 | Stage | Path | Built from | Record |
 |---|---|---|---|
 | Raw TLC files | `data/tlc/yellow/yellow_tripdata_2023-01..2024-02.parquet` (14 files, 736,054,543 bytes) | TLC CloudFront monthly files | [§1](FINAL_RESULTS.md#1-dataset) |
-| Cleaned trips | `<data-root>/fullspan/clean_trips/` (by `source_month`, 390,466,634 bytes) | raw files and zone lookup | [§12](FINAL_RESULTS.md#12-reproduce); exists only in the cloud workspace where the run executed |
+| Cleaned trips | `<data-root>/fullspan/clean_trips/` (by `source_month`, 390,466,634 bytes in the original run) | raw files and zone lookup | Regenerated in the clean Docker rerun. [§12](FINAL_RESULTS.md#12-reproduce) |
 | Models, medians, predictions, report | `artifacts/fullspan-2023/` (`report.json` SHA-256 `6bce3d51…`) | cleaned trips | [§12](FINAL_RESULTS.md#12-reproduce) |
 | Live-prediction weights | `artifacts/fullspan-2023/demand/live-model.json` | demand linear model, cleaned trips | [§12](FINAL_RESULTS.md#12-reproduce) |
 | MLflow runs | local `mlflow.db`, `mlruns/` | `report.json` and model folders | [§9](FINAL_RESULTS.md#9-mlflow) |
