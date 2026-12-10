@@ -19,6 +19,8 @@ Team: Timothy Tran, Kaushik Hariharan, Tramy Nguyen
 | Demand, pickups per zone-hour (183,048 zone-hours) | weekly 3.680; previous-hour 4.494 | **linear regression 3.499 (served)**; GBT 3.768 |
 | Fare, USD per trip (2,937,684 trips) | — | **2023 route median 2.952 (served)**; linear regression 6.333 |
 
+**Final report:** [reports/final/NYC_Taxi_Intelligence_Final_Report.docx](reports/final/NYC_Taxi_Intelligence_Final_Report.docx) (IEEE double-column format). It is generated from [`build_report.py`](reports/final/build_report.py) and [`make_figures.py`](reports/final/make_figures.py), and every number in it comes from [Final results](docs/FINAL_RESULTS.md).
+
 Validation (January 2024) picks the same winners. The demo is the full-span FastAPI app and Streamlit dashboard: Demand forecast, Live prediction, Fare estimate, Model scorecard. See the [run-sheet](docs/DEMO_RUNSHEET.md).
 
 *Earlier history (January/February 2024 windows, not the final results).* January and February acquisition, validation and zone-hour demand grids have verified outputs. The earlier demo paired a combined FastAPI server with two Streamlit pages serving saved January weekly demand forecasts and January plain route-median fares. The separate Kafka/Spark replay is a live local run of one January example. February's boosted-tree demand correction and completed route-and-time fare comparison are offline evaluations. MLflow also contains four imported January evaluation runs. The [January notebook](notebooks/01_ingestion_results.ipynb) records raw and accepted data quality and coverage.
@@ -39,7 +41,7 @@ Under matched simulated delays, the January linear model's MAE rose by 0.052 whe
 - Estimate trip fares using explicitly defined inputs (done).
 - Compare models against simple baselines on chronological splits: train 2023, validate January 2024, test February 2024 (done).
 - Expose predictions through FastAPI and present them through Streamlit, including live recomputation of the demand forecast (done).
-- Support reproducible processing, training and execution: MLflow, Docker and hash-pinned locks (done; the Docker run of the 14-month training is pending, see [open issues](docs/FINAL_RESULTS.md#13-open-issues)).
+- Support reproducible processing, training and execution: MLflow, Docker and hash-pinned locks (done; a clean Docker rerun of the 14-month training reproduced every count and metric, see [reproduce](docs/FINAL_RESULTS.md#12-reproduce)).
 - Replay held-out events through Kafka and Spark Structured Streaming and score a fixed model as events arrive: a January 2024 prototype works; replay for the final models is future work.
 
 Recorded pickups represent observed trip activity, not total unmet
@@ -241,7 +243,7 @@ The full file-by-file map, including which code is final and which is earlier pi
 | [notebooks/](notebooks/README.md) | Executed ingestion results, tables/charts and exploration conventions |
 | [data/](data/README.md) | Local data guidance; contents are Git-ignored |
 | [artifacts/](artifacts/README.md) | Generated model and result guidance; contents are Git-ignored |
-| reports/ | Placeholders for report, figures, and presentation |
+| [reports/final/](reports/final/) | Final IEEE-format report (.docx), its figures and the scripts that build them |
 
 ## Getting started
 
