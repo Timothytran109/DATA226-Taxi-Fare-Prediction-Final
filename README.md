@@ -19,7 +19,7 @@ Team: Timothy Tran, Kaushik Hariharan, Tramy Nguyen
 | Demand, pickups per zone-hour (183,048 zone-hours) | weekly 3.680; previous-hour 4.494 | **linear regression 3.499 (served)**; GBT 3.768 |
 | Fare, USD per trip (2,937,684 trips) | — | **2023 route median 2.952 (served)**; linear regression 6.333 |
 
-**Final report:** [reports/final/NYC_Taxi_Intelligence_Final_Report.docx](reports/final/NYC_Taxi_Intelligence_Final_Report.docx) (IEEE single-column format). It is generated from [`build_report.py`](reports/final/build_report.py) and [`make_figures.py`](reports/final/make_figures.py), and every number in it comes from [Final results](docs/FINAL_RESULTS.md).
+**Final report:** [reports/final/NYC_Taxi_Intelligence_Final_Report.docx](reports/final/NYC_Taxi_Intelligence_Final_Report.docx) (IEEE double-column format). It is generated from [`build_report.py`](reports/final/build_report.py) and [`make_figures.py`](reports/final/make_figures.py), and every number in it comes from [Final results](docs/FINAL_RESULTS.md).
 
 Validation (January 2024) picks the same winners. The demo is the full-span FastAPI app and Streamlit dashboard: Demand forecast, Live prediction, Fare estimate, Model scorecard. See the [run-sheet](docs/DEMO_RUNSHEET.md).
 

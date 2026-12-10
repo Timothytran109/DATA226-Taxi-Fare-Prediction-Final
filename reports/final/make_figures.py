@@ -133,37 +133,37 @@ def system_architecture():
 
 def zone_volume_mae():
     # Test MAE by zone volume, February 2024 (docs/FINAL_RESULTS.md section 6).
-    buckets = ["< 1\n(178 zones,\n1.1% of pickups)", "1 to 10\n(34 zones,\n2.3%)", "10 to 50\n(18 zones,\n11.8%)",
-               "50 to 100\n(15 zones,\n25.7%)", "100 or more\n(18 zones,\n59.1%)"]
+    buckets = ["< 1\n178 zones\n1.1%", "1-10\n34 zones\n2.3%", "10-50\n18 zones\n11.8%",
+               "50-100\n15 zones\n25.7%", "100+\n18 zones\n59.1%"]
     weekly = [0.336, 1.928, 7.916, 15.718, 25.793]
     linear = [0.612, 1.753, 6.564, 13.663, 23.817]
     gbt = [0.300, 1.623, 6.788, 13.506, 30.974]
     lin_ratio = [l / w for l, w in zip(linear, weekly)]
     gbt_ratio = [g / w for g, w in zip(gbt, weekly)]
 
-    fig, ax = plt.subplots(figsize=(8.2, 4.4))
+    fig, ax = plt.subplots(figsize=(4.3, 3.3))
     x = range(len(buckets))
     bw = 0.36
-    series = [("Linear regression (served)", lin_ratio, "#257de0", -bw / 2 - 0.01),
+    series = [("Linear regression", lin_ratio, "#257de0", -bw / 2 - 0.01),
               ("Gradient-boosted trees", gbt_ratio, "#f47230", bw / 2 + 0.01)]
     for label, vals, color, off in series:
         bars = ax.bar([i + off for i in x], vals, bw, color=color, label=label, zorder=3)
         for b, v in zip(bars, vals):
             ax.text(b.get_x() + b.get_width() / 2, v + 0.03 if abs(v - 1) > 0.12 else max(v, 1) + 0.04, f"{v:.2f}", ha="center", va="bottom",
-                    fontsize=8.5, color=TEXT)
-    ax.axhline(1.0, color=TEXT, lw=1.2, ls="--", zorder=4, label="Weekly baseline (= 1.00)")
+                    fontsize=7, color=TEXT)
+    ax.axhline(1.0, color=TEXT, lw=1.2, ls="--", zorder=4, label="Weekly baseline = 1.00")
     ax.set_xticks(list(x))
-    ax.set_xticklabels(buckets, fontsize=8.6, color=TEXT)
-    ax.set_xlabel("Zone volume: mean pickups per hour in February 2024", fontsize=9.5, color=TEXT)
-    ax.set_ylabel("Test MAE relative to weekly baseline\n(lower is better)", fontsize=9.5, color=TEXT)
+    ax.set_xticklabels(buckets, fontsize=7.5, color=TEXT)
+    ax.set_xlabel("Mean pickups per hour (Feb. 2024); share of pickups", fontsize=8, color=TEXT)
+    ax.set_ylabel("Test MAE / weekly baseline MAE", fontsize=8, color=TEXT)
     ax.set_ylim(0, 2.0)
     ax.grid(axis="y", color="#e6e6e6", zorder=0)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     for side in ("left", "bottom"):
         ax.spines[side].set_color("#999999")
-    ax.tick_params(colors=MUTED)
-    ax.legend(frameon=False, fontsize=9, loc="upper right")
+    ax.tick_params(colors=MUTED, labelsize=7.5)
+    ax.legend(frameon=False, fontsize=7.5, loc="upper right")
     fig.savefig(OUT / "zone_volume_mae.png", dpi=220, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
